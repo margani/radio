@@ -119,7 +119,7 @@
     .volume input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--ink); }
     .volume input::-moz-range-track { height: 4px; border-radius: 4px; background: var(--line); }
     .volume input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--ink); }
-    select, .search {
+    select, .search, .field {
       height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--case-2); padding: 0 8px; cursor: pointer;
     }
     option { background: var(--case-2); color: var(--ink); }
@@ -134,12 +134,12 @@
     .stations { display: flex; flex-direction: column; gap: 8px; height: min(380px, calc(100dvh - 285px)); min-height: 260px; }
     .filters { display: flex; gap: 6px; }
     .search { flex: 1; min-width: 0; cursor: text; }
-    .search::placeholder { color: var(--ink-2); opacity: 1; }
+    .search::placeholder, .field::placeholder { color: var(--ink-2); opacity: 1; }
     .tabs { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; flex: none; }
     .tabs button { padding: 0 7px; font-size: 13px; border-radius: 6px; }
     .tabs button[aria-pressed="true"] { background: var(--key); color: var(--key-ink); }
     select#genre-select { max-width: 122px; padding: 0 4px; font-size: 13px; }
-    .list { flex: 1; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
+    .list { flex: 1; min-height: 104px; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
     .item { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
     .item:hover, .item.current { background: var(--case-2); }
     .row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px; text-align: left; border-radius: 10px; }
@@ -156,12 +156,22 @@
     .foot a { color: inherit; text-underline-offset: 3px; }
     .foot button { text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
 
+    .adds { display: flex; gap: 6px; }
+    .adds button, .add-form button { flex: 1; height: 32px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; }
+    .adds button:hover, .add-form button:hover { background: var(--case-2); }
+    .add-form { display: grid; gap: 6px; }
+    .add-form .field { width: 100%; min-width: 0; cursor: text; }
+    .add-form div { display: flex; gap: 6px; }
+    .add-form button[type="submit"] { background: var(--key); color: var(--key-ink); border-color: var(--key); }
+    .form-error { font-size: 12px; color: var(--ink); }
+    select:disabled { opacity: .35; cursor: default; }
     .toast {
       position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100% - 24px);
       background: var(--ink); color: var(--case); padding: 8px 14px; border-radius: 10px; z-index: 5; pointer-events: none;
       transition: opacity .2s ease-out;
     }
     .toast:empty { opacity: 0; }
+    @media (max-height: 640px) { .stations { height: auto; } .list { flex: none; height: 168px; } }
     @media (max-width: 359px) {
       .group { gap: 3px; }
       .btn { width: 36px; height: 36px; }
@@ -186,6 +196,8 @@
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-remove" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c5 0 6-10 11-10H21M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
   </svg>
 
   <main class="stage">
@@ -245,16 +257,27 @@
         </div>
       </div>
       <ul class="list" id="list"></ul>
+      <div class="adds" id="adds">
+        <button id="add-btn">Add station</button>
+        <button id="files-btn">Play my files</button>
+        <input id="files-input" type="file" accept="audio/*" multiple hidden>
+      </div>
+      <form class="add-form" id="add-form" aria-label="Add station" novalidate hidden>
+        <input class="field" id="add-name" placeholder="Name" aria-label="Station name" maxlength="60" autocomplete="off">
+        <input class="field" id="add-url" type="url" placeholder="https:// stream address" aria-label="Stream address" autocomplete="off">
+        <p class="form-error" id="add-error" role="alert" hidden></p>
+        <div><button type="button" id="add-cancel">Cancel</button><button type="submit">Add</button></div>
+      </form>
       <div class="foot">
         <a href="https://somafm.com/support/" target="_blank" rel="noopener">Support SomaFM</a>
-        <span>Favorites: <button id="export">Export</button><button id="import">Import</button></span>
+        <span>Backup: <button id="export">Export</button><button id="import">Import</button></span>
         <input id="import-file" type="file" accept=".json,application/json" hidden>
       </div>
     </section>
   </main>
 
   <div class="toast" id="toast" role="status"></div>
-  <audio id="audio" preload="none" crossorigin="anonymous"></audio>
+  <audio id="audio" preload="none"></audio>
 
   <script>
     const FALLBACK_CHANNELS = [
@@ -384,11 +407,16 @@
     const STORAGE_PREFS_KEY = "somafm_prefs_v1";
     const STORAGE_THEME_KEY = "somafm_theme_v1";
     const STORAGE_LAST_KEY = "somafm_last_v1";
+    const STORAGE_CUSTOM_KEY = "somafm_custom_v1";
+    const STORAGE_SHUFFLE_KEY = "somafm_shuffle_v1";
     const NO_ART = "/icons/icon.svg";
+    const FILES_ID = "files";
 
     const state = {
       channels: [], favorites: [], viewMode: "all", genre: "all", query: "",
-      current: null, quality: "128-mp3", volume: 0.85, muted: false
+      current: null, quality: "128-mp3", volume: 0.85, muted: false,
+      // channels is what the radio shows: local files, then added stations, then SomaFM.
+      soma: [], custom: [], files: [], order: [], track: 0, shuffle: false, failed: 0
     };
 
     const $ = (id) => document.getElementById(id);
@@ -410,7 +438,10 @@
         if (typeof prefs.volume === "number") state.volume = prefs.volume;
         if (typeof prefs.isMuted === "boolean") state.muted = prefs.isMuted;
       } catch (e) {}
+      try { state.custom = mergeStations([], JSON.parse(stored(STORAGE_CUSTOM_KEY))).stations; } catch (e) {}
+      state.shuffle = stored(STORAGE_SHUFFLE_KEY) === "1";
       state.current = stored(STORAGE_LAST_KEY);
+      rebuildChannels();
       $("volume").value = state.volume;
       $("quality").value = state.quality;
       applyVolume();
@@ -422,20 +453,230 @@
     // Alphabetical, so a station keeps its place on the dial while listener counts change.
     const dialIds = () => state.channels.slice().sort((a, b) => a.title.localeCompare(b.title)).map((c) => c.id);
 
+    function stationProblem(title, address) {
+      if (typeof title !== "string" || !title.trim()) return "Give the station a name.";
+      let url;
+      try { url = new URL(String(address).trim()); } catch (e) { return "That is not a stream address."; }
+      if (url.protocol !== "https:") return "Only https:// addresses play here.";
+      if (url.href.length > 2000) return "That address is too long.";
+      if (url.username || url.password) return "Addresses with a password are not accepted.";
+      if (/\.(pls|m3u)$/i.test(url.pathname)) return "Playlist files do not play. Use the stream address inside it.";
+      return "";
+    }
+
+    // Names and addresses come from a form or a file, so only these three fields survive.
+    function cleanStation(raw) {
+      if (!raw || stationProblem(raw.title, raw.url)) return null;
+      const id = /^custom-[a-z0-9]{1,20}$/.test(raw.id) ? raw.id : "custom-" + Math.random().toString(36).slice(2, 10);
+      return { id, title: raw.title.trim().slice(0, 60), url: new URL(String(raw.url).trim()).href };
+    }
+
+    // ids says where each incoming id ended up, so imported favorites can follow.
+    function mergeStations(saved, incoming) {
+      const stations = [...saved];
+      const ids = new Map();
+      for (const raw of Array.isArray(incoming) ? incoming : []) {
+        const station = cleanStation(raw);
+        if (!station) continue;
+        let kept = stations.find((s) => s.url === station.url);
+        if (!kept) {
+          if (stations.some((s) => s.id === station.id)) station.id = cleanStation({ ...station, id: "" }).id;
+          stations.push(station);
+          kept = station;
+        }
+        if (typeof raw.id === "string") ids.set(raw.id, kept.id);
+      }
+      return { stations, ids };
+    }
+
+    function playOrder(count, shuffle, random = Math.random) {
+      const order = Array.from({ length: count }, (_, i) => i);
+      for (let i = count - 1; shuffle && i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      return order;
+    }
+
+    function rebuildChannels() {
+      const own = state.custom.map((s) => ({ ...s, own: true, description: "Your station", image: NO_ART }));
+      const file = state.files[state.track];
+      const files = file
+        ? [{ id: FILES_ID, title: "My files", lastPlaying: file.name, description: `${state.files.length} files`, image: NO_ART }]
+        : [];
+      state.channels = [...files, ...own, ...state.soma];
+    }
+
+    const saveStations = () => store(STORAGE_CUSTOM_KEY, JSON.stringify(state.custom));
+
+    function addStation(event) {
+      event.preventDefault();
+      const title = $("add-name").value;
+      const url = $("add-url").value;
+      const problem = stationProblem(title, url);
+      $("add-error").textContent = problem;
+      $("add-error").hidden = !problem;
+      if (problem) return;
+      const { stations } = mergeStations(state.custom, [{ title, url }]);
+      const added = stations.length > state.custom.length;
+      state.custom = stations;
+      saveStations();
+      rebuildChannels();
+      showForm(false);
+      // The new station must be in sight, whatever the list was filtered to.
+      $("search").value = state.query = "";
+      $("genre-select").value = state.genre = "all";
+      $("tab-all").click();
+      renderList();
+      renderPlayer();
+      const row = state.custom.find((s) => s.url === new URL(url.trim()).href);
+      $("list").querySelector(`[data-act="play"][data-id="${row.id}"]`)?.focus({ preventScroll: true });
+      toast(added ? `Added ${title.trim()}` : "That address is already in your stations");
+      $("list").scrollTop = 0;
+    }
+
+    function removeStation(id) {
+      const station = state.custom.find((s) => s.id === id);
+      if (!station || !confirm(`Remove ${station.title}?`)) return;
+      state.custom = state.custom.filter((s) => s.id !== id);
+      state.favorites = state.favorites.filter((f) => f !== id);
+      saveStations();
+      saveFavorites();
+      if (state.current === id) {
+        state.current = null;
+        audio.pause();
+        audio.removeAttribute("src");
+        $("station").textContent = "SomaFM";
+        $("art").src = NO_ART;
+        document.title = "SomaFM Radio";
+        if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
+      }
+      rebuildChannels();
+      renderList();
+      renderPlayer();
+      $("add-btn").focus({ preventScroll: true });
+      toast(`Removed ${station.title}`);
+    }
+
+    function showForm(open) {
+      $("add-form").hidden = !open;
+      $("adds").hidden = open;
+      $("add-error").hidden = true;
+      if (open) { $("add-form").reset(); $("add-name").focus(); }
+    }
+
+    // The files stay on the device and are forgotten when the page closes.
+    function pickFiles(event) {
+      const picked = [...event.target.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      event.target.value = "";
+      if (!picked.length) return;
+      const old = state.files;
+      state.files = picked.map((f) => ({ name: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f) }));
+      state.order = playOrder(state.files.length, state.shuffle);
+      state.track = state.order[0];
+      state.failed = 0;
+      rebuildChannels();
+      tune(FILES_ID);
+      old.forEach((f) => URL.revokeObjectURL(f.url));
+      $("list").scrollTop = 0;
+    }
+
+    function playTrack(direction) {
+      state.track = stepChannel(state.order, state.track, direction);
+      rebuildChannels();
+      audio.removeAttribute("src");
+      startStream();
+      renderPlayer();
+      renderList();
+    }
+
+    function toggleShuffle() {
+      state.shuffle = !state.shuffle;
+      store(STORAGE_SHUFFLE_KEY, state.shuffle ? "1" : "0");
+      state.order = playOrder(state.files.length, state.shuffle);
+      renderList();
+      toast(state.shuffle ? "Shuffle on" : "Shuffle off");
+    }
+
+    // Radio noise made in the browser, so there is no file to load and it works offline.
+    function staticLevel(volume, muted) {
+      return muted ? 0 : volume * 0.18;
+    }
+
+    let noise = null;
+    let noiseTimer;
+    let restTimer;
+    function startStatic() {
+      const level = staticLevel(state.volume, state.muted);
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!level || !Context) return;
+      if (!noise) {
+        const context = new Context();
+        const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+        const data = buffer.getChannelData(0);
+        let swell = 0.5;
+        for (let i = 0; i < data.length; i++) {
+          // A wandering loudness and a few clicks, so it crackles instead of hissing evenly.
+          swell = Math.min(1, Math.max(0.15, swell + (Math.random() - 0.5) * 0.02));
+          data[i] = Math.random() < 0.0008 ? (Math.random() - 0.5) * 2 : (Math.random() * 2 - 1) * swell * 0.7;
+        }
+        const filter = context.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = 1700;
+        filter.Q.value = 0.6;
+        const gain = context.createGain();
+        gain.gain.value = 0;
+        filter.connect(gain).connect(context.destination);
+        noise = { context, buffer, filter, gain, source: null };
+      }
+      clearTimeout(restTimer);
+      noise.context.resume();
+      if (!noise.source) {
+        noise.source = noise.context.createBufferSource();
+        noise.source.buffer = noise.buffer;
+        noise.source.loop = true;
+        noise.source.connect(noise.filter);
+        noise.source.start();
+      }
+      noise.gain.gain.cancelScheduledValues(noise.context.currentTime);
+      noise.gain.gain.setTargetAtTime(level, noise.context.currentTime, 0.03);
+      // The needle sweeps the filter a little, like passing between frequencies.
+      noise.filter.frequency.setTargetAtTime(900 + Math.random() * 1800, noise.context.currentTime, 0.05);
+      stopStaticIn(2500);
+    }
+
+    function stopStaticIn(ms) {
+      clearTimeout(noiseTimer);
+      noiseTimer = setTimeout(stopStatic, ms);
+    }
+
+    function stopStatic() {
+      clearTimeout(noiseTimer);
+      if (!noise?.source) return;
+      const end = noise.context.currentTime + 0.35;
+      noise.gain.gain.cancelScheduledValues(noise.context.currentTime);
+      noise.gain.gain.setTargetAtTime(0, noise.context.currentTime, 0.08);
+      noise.source.stop(end);
+      noise.source = null;
+      // A running context keeps a phone's audio output open.
+      restTimer = setTimeout(() => noise.context.suspend(), 500);
+    }
+
     async function fetchChannels() {
       try {
         const response = await fetch("https://api.somafm.com/channels.json", { signal: AbortSignal.timeout(8000), cache: "no-store" });
         if (!response.ok) throw new Error("API status " + response.status);
         const data = await response.json();
         if (!data || !Array.isArray(data.channels) || !data.channels.length) throw new Error("Invalid API payload");
-        state.channels = data.channels.sort((a, b) => Number(b.listeners || 0) - Number(a.listeners || 0));
+        state.soma = data.channels.sort((a, b) => Number(b.listeners || 0) - Number(a.listeners || 0));
         $("offline").hidden = true;
       } catch (err) {
-        if (!state.channels.length) {
-          state.channels = [...FALLBACK_CHANNELS];
+        if (!state.soma.length) {
+          state.soma = [...FALLBACK_CHANNELS];
           $("offline").hidden = false;
         }
       }
+      rebuildChannels();
       renderGenres();
       renderList();
       renderPlayer();
@@ -457,21 +698,38 @@
       return ids[(i + direction + ids.length) % ids.length];
     }
 
+    function sourceOf(id) {
+      if (id === FILES_ID) return state.files[state.track].url;
+      return channelById(id).url || getStreamUrl(id, state.quality);
+    }
+
+    function failureMessage() {
+      if (state.current === FILES_ID) return "This file cannot be played";
+      if (channelById(state.current)?.own) return "This station did not play. Check its address.";
+      return "Could not start the stream. Try the other quality.";
+    }
+
+    let attempts = 0;
     function startStream() {
+      const attempt = ++attempts;
+      const source = sourceOf(state.current);
       setBuffering(true);
-      audio.src = getStreamUrl(state.current, state.quality);
+      // A file resumes where it stopped; a live stream reconnects.
+      if (state.current !== FILES_ID || audio.src !== source || audio.ended) audio.src = source;
       audio.play().catch((err) => {
-        // A newer station replaced this one before it started.
-        if (err.name === "AbortError") return;
+        // A newer station or file replaced this one before it started.
+        if (err.name === "AbortError" || attempt !== attempts) return;
         setBuffering(false);
-        toast("Could not start the stream. Try the other quality.");
+        // iOS may refuse to start by itself after the file picker closes.
+        toast(err.name === "NotAllowedError" ? "Press play to start" : failureMessage());
       });
     }
 
     function tune(id) {
       if (!channelById(id)) return;
       state.current = id;
-      store(STORAGE_LAST_KEY, id);
+      // Files are gone after a reload, so they are not the station to come back to.
+      if (id !== FILES_ID) store(STORAGE_LAST_KEY, id);
       startStream();
       renderPlayer();
       renderList();
@@ -480,12 +738,13 @@
     function togglePlay() {
       if (!audio.paused) return audio.pause();
       if (channelById(state.current)) return startStream();
-      const first = state.favorites.find(channelById) || (state.channels[0] && state.channels[0].id);
+      const first = state.favorites.find(channelById) || (state.soma[0] || state.channels[0])?.id;
       if (first) tune(first);
     }
 
     // Previous/next stay inside the favorites while one of them is on.
     function skip(direction) {
+      if (state.current === FILES_ID) return playTrack(direction);
       const favs = state.favorites.filter(channelById);
       const ids = favs.length > 1 && favs.includes(state.current) ? favs : dialIds();
       const id = stepChannel(ids, state.current, direction);
@@ -512,7 +771,8 @@
       $("play-icon").setAttribute("href", playing ? "#i-pause" : "#i-play");
       $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
       $("dial").max = Math.max(ids.length - 1, 0);
-      $("fav").disabled = !channel;
+      $("fav").disabled = !channel || channel.id === FILES_ID;
+      $("quality").disabled = !!channel && (channel.own || channel.id === FILES_ID);
       const isFav = !!channel && state.favorites.includes(channel.id);
       $("fav").setAttribute("aria-pressed", isFav);
       if (!channel) {
@@ -537,7 +797,7 @@
       navigator.mediaSession.metadata = new MediaMetadata({
         title: channel.lastPlaying || channel.title,
         artist: channel.title,
-        album: "SomaFM",
+        album: channel.own || channel.id === FILES_ID ? "" : "SomaFM",
         artwork: [{ src: channel.largeimage || channel.image || NO_ART }]
       });
       navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
@@ -570,7 +830,7 @@
         ? [document.activeElement.dataset.act, document.activeElement.dataset.id] : null;
 
       const button = (act, id, icon, label, extra = "") =>
-        `<button class="mini ${extra}" data-act="${act}" data-id="${id}" aria-label="${label}" title="${label}"><svg class="i ${extra === "on" ? "solid" : ""}"><use href="#i-${icon}"/></svg></button>`;
+        `<button class="mini ${extra}" ${act === "shuffle" ? `aria-pressed="${state.shuffle}"` : ""} data-act="${act}" data-id="${id}" aria-label="${label}" title="${label}"><svg class="i ${extra === "on" && icon === "star" ? "solid" : ""}"><use href="#i-${icon}"/></svg></button>`;
 
       $("list").innerHTML = list.map((c, i) => {
         const id = escapeHtml(c.id);
@@ -583,7 +843,10 @@
           </button>
           ${reorder && i > 0 ? button("up", id, "up", `Move ${title} up`) : ""}
           ${reorder && i < list.length - 1 ? button("down", id, "down", `Move ${title} down`) : ""}
-          ${button("fav", id, "star", isFav ? `Remove ${title} from favorites` : `Add ${title} to favorites`, isFav ? "on" : "")}
+          ${c.own ? button("remove", id, "remove", `Delete ${title}`) : ""}
+          ${c.id === FILES_ID
+            ? button("shuffle", id, "shuffle", "Shuffle", state.shuffle ? "on" : "")
+            : button("fav", id, "star", isFav ? `Remove ${title} from favorites` : `Add ${title} to favorites`, isFav ? "on" : "")}
         </li>`;
       }).join("") || `<li class="empty">${favView && !state.favorites.length ? "No favorites yet. Star a station to keep it here." : "No station matches. Clear the search or pick another genre."}</li>`;
 
@@ -616,14 +879,14 @@
     }
 
     function exportFavorites() {
-      const payload = { app: "SomaFM Web Client", exportedAt: new Date().toISOString(), favorites: state.favorites };
+      const payload = { app: "SomaFM Web Client", exportedAt: new Date().toISOString(), favorites: state.favorites, stations: state.custom };
       const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
       a.download = `somafm-favorites-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      toast(`Exported ${state.favorites.length} favorites`);
+      toast(`Exported ${state.favorites.length} favorites and ${state.custom.length} own stations`);
     }
 
     async function importFavorites(event) {
@@ -633,8 +896,16 @@
         const parsed = JSON.parse(await file.text());
         const list = Array.isArray(parsed) ? parsed : parsed.favorites;
         if (!Array.isArray(list)) throw new Error("Invalid format");
+        const { stations, ids } = mergeStations(state.custom, parsed.stations);
+        state.custom = stations;
+        saveStations();
+        rebuildChannels();
         const known = new Set(state.channels.map((c) => c.id));
-        state.favorites = [...new Set([...state.favorites, ...list.filter((id) => typeof id === "string" && (!known.size || known.has(id)))])];
+        const wanted = list.filter((id) => typeof id === "string").map((id) => ids.get(id) ?? id)
+          // Before the SomaFM list has arrived there is nothing to check its ids against.
+          // An own station that was refused must not stay behind as a favorite.
+          .filter((id) => id !== FILES_ID && (known.has(id) || (!state.soma.length && !id.startsWith("custom-"))));
+        state.favorites = [...new Set([...state.favorites, ...wanted])];
         saveFavorites();
         renderList();
         renderPlayer();
@@ -694,12 +965,12 @@
     $("list-btn").onclick = () => togglePanel("stations");
     $("theme-btn").onclick = () => togglePanel("themes");
     // While the needle moves only the name changes; the stream starts on release.
-    $("dial").oninput = (e) => { turning = true; const c = channelById(dialIds()[e.target.value]); if (c) showStation(c); };
-    $("dial").onchange = (e) => { turning = false; const id = dialIds()[e.target.value]; if (id) tune(id); };
+    $("dial").oninput = (e) => { turning = true; startStatic(); const c = channelById(dialIds()[e.target.value]); if (c) showStation(c); };
+    $("dial").onchange = (e) => { turning = false; const id = dialIds()[e.target.value]; if (id) { stopStaticIn(2500); tune(id); } };
     // No change event fires when the needle is let go where it started.
     for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
-    $("mute").onclick = () => { state.muted = !state.muted; applyVolume(); savePrefs(); };
-    $("volume").oninput = (e) => { state.volume = Number(e.target.value); state.muted = false; applyVolume(); savePrefs(); };
+    $("mute").onclick = () => { state.muted = !state.muted; applyVolume(); savePrefs(); stopStatic(); };
+    $("volume").oninput = (e) => { state.volume = Number(e.target.value); state.muted = false; applyVolume(); savePrefs(); stopStatic(); };
     $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };
     $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
     $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };
@@ -708,6 +979,11 @@
     $("export").onclick = exportFavorites;
     $("import").onclick = () => $("import-file").click();
     $("import-file").onchange = importFavorites;
+    $("add-btn").onclick = () => showForm(true);
+    $("add-cancel").onclick = () => { showForm(false); $("add-btn").focus(); };
+    $("add-form").onsubmit = addStation;
+    $("files-btn").onclick = () => $("files-input").click();
+    $("files-input").onchange = pickFiles;
     $("list").onclick = (e) => {
       const button = e.target.closest("[data-act]");
       if (!button) return;
@@ -715,6 +991,8 @@
       if (act === "fav") toggleFavorite(id);
       else if (act === "up") moveFavorite(id, -1);
       else if (act === "down") moveFavorite(id, 1);
+      else if (act === "remove") removeStation(id);
+      else if (act === "shuffle") toggleShuffle();
       else if (id === state.current && !audio.paused) audio.pause();
       else tune(id);
     };
@@ -731,16 +1009,20 @@
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(stored(STORAGE_THEME_KEY) || "auto"));
     document.addEventListener("keydown", (e) => {
       if (e.code === "Space" && !e.target.closest("button, input, select, a")) { e.preventDefault(); togglePlay(); }
-      if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
+      if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
+      else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
     });
 
-    audio.addEventListener("playing", () => { setBuffering(false); renderPlayer(); });
+    audio.addEventListener("playing", () => { setBuffering(false); state.failed = 0; if (!turning) stopStatic(); renderPlayer(); });
+    audio.addEventListener("ended", () => { if (state.current === FILES_ID) playTrack(1); });
     audio.addEventListener("pause", () => { setBuffering(false); renderPlayer(); });
     audio.addEventListener("waiting", () => setBuffering(true));
     audio.addEventListener("error", () => {
       setBuffering(false);
       renderPlayer();
-      toast("The stream stopped. Press play to reconnect.");
+      // One bad file must not stop the rest; give up once every file has failed.
+      if (state.current === FILES_ID && ++state.failed < state.files.length) { toast("Skipped a file that cannot be played"); return playTrack(1); }
+      toast(state.current === FILES_ID || channelById(state.current)?.own ? failureMessage() : "The stream stopped. Press play to reconnect.");
     });
 
     if ("mediaSession" in navigator) {

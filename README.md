@@ -13,7 +13,13 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 - Themes: Auto, Ivory, Graphite, Walnut, Teal
 - Installable (PWA); media keys and lock screen controls. Streams need a connection
 - All stations from the SomaFM channel list, with search and genre filters
-- Favorites, kept in the browser, with JSON export and import
+- Favorites, kept in the browser
+- Your own stations: a name and an `https` stream address (not a `.pls`/`.m3u`
+  playlist), kept in the browser
+- Your own audio files as a station, in order or shuffled. Nothing is uploaded;
+  pick them again after a reload
+- JSON export and import of favorites and your own stations
+- Radio static while you turn the dial
 - 128k MP3 or 64k AAC streams
 
 ## Development
