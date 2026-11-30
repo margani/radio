@@ -23,8 +23,9 @@ npm test
 npm run dev
 ```
 
-SomaFM answers 403 to headless browsers (`HeadlessChrome` user agent), so an
-automated check needs a normal user agent.
+Open the dev server as http://127.0.0.1:8787, not `localhost`: SomaFM answers
+403 to a `localhost` referrer. It does the same to headless browsers
+(`HeadlessChrome` user agent), so an automated check needs a normal user agent.
 
 ## Deploy
 
