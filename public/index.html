@@ -126,6 +126,8 @@
     [data-theme="vintage"] .radio { border-width: 2px; border-color: var(--key); }
     [data-theme="vintage"] .stations { height: min(380px, calc(100dvh - 385px)); }
 
+    [data-theme="vintage"] .update:not([hidden]) ~ .stations { height: min(380px, calc(100dvh - 455px)); }
+
     .controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
     .group { display: flex; align-items: center; gap: 6px; }
     .btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: var(--case-2); }
@@ -198,7 +200,7 @@
       transition: opacity .2s ease-out;
     }
     .toast:empty { opacity: 0; }
-    @media (max-height: 640px) { .stations, [data-theme="vintage"] .stations { height: auto; } .list { flex: none; height: 168px; } }
+    @media (max-height: 640px) { .stations, [data-theme="vintage"] .stations, [data-theme="vintage"] .update:not([hidden]) ~ .stations { height: auto; } .list { flex: none; height: 168px; } }
     @media (max-width: 359px) {
       .group { gap: 3px; }
       .btn { width: 36px; height: 36px; }
@@ -825,6 +827,7 @@
       if (!channel) {
         if (turning) return;
         $("dial").value = 0;
+        syncKnobs();
         $("track").textContent = "Press play, or turn the dial";
         return;
       }
@@ -972,11 +975,12 @@
     const STATION_STEP = 14;
 
     function syncKnobs() {
-      const volume = state.muted ? 0 : state.volume;
+      // Like the slider, the knob keeps its place while muted.
+      const volume = state.volume;
       const knob = $("knob-vol");
       knob.style.setProperty("--turn", `${volume * VOLUME_SWEEP - VOLUME_SWEEP / 2}deg`);
       knob.setAttribute("aria-valuenow", Math.round(volume * 100));
-      knob.setAttribute("aria-valuetext", `${Math.round(volume * 100)}%`);
+      knob.setAttribute("aria-valuetext", `${Math.round(volume * 100)}%${state.muted ? ", muted" : ""}`);
       const index = Number($("dial").value);
       const tuner = $("knob-tune");
       tuner.style.setProperty("--turn", `${index * STATION_STEP}deg`);
@@ -1009,7 +1013,11 @@
       if (!turning) return;
       turning = false;
       const id = dialIds()[$("dial").value];
-      if (id) { stopStaticIn(2500); tune(id); }
+      if (!id) return;
+      // Back where it started: reconnecting would only cut the sound.
+      if (id === state.current && !audio.paused) { stopStatic(); renderPlayer(); return; }
+      stopStaticIn(2500);
+      tune(id);
     }
 
     let commitTimer;
@@ -1028,7 +1036,15 @@
         last = now;
       };
       knob.onpointerup = knob.onpointercancel = () => { if (last !== null) { last = null; onRelease(); } };
-      knob.addEventListener("wheel", (e) => { e.preventDefault(); onKey(e.deltaY < 0 || e.deltaX > 0 ? "ArrowUp" : "ArrowDown"); }, { passive: false });
+      // A trackpad sends dozens of tiny events per flick, so distance counts, not events.
+      let scrolled = 0;
+      knob.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        scrolled += (e.deltaX - e.deltaY) * (e.deltaMode ? 33 : 1);
+        if (Math.abs(scrolled) < 50) return;
+        onKey(scrolled > 0 ? "ArrowUp" : "ArrowDown");
+        scrolled = 0;
+      }, { passive: false });
       knob.onkeydown = (e) => {
         if (!/^(Arrow(Up|Down|Left|Right)|Page(Up|Down)|Home|End)$/.test(e.key)) return;
         e.preventDefault();
@@ -1047,9 +1063,9 @@
     function setupKnobs() {
       let volume = null;
       makeKnob($("knob-vol"),
-        (degrees) => { volume = Math.min(1, Math.max(0, (volume ?? (state.muted ? 0 : state.volume)) + degrees / VOLUME_SWEEP)); setVolume(volume); },
+        (degrees) => { volume = Math.min(1, Math.max(0, (volume ?? state.volume) + degrees / VOLUME_SWEEP)); setVolume(volume); },
         () => { volume = null; },
-        (key) => setVolume(keyStep(key, state.muted ? 0 : state.volume, 0, 1, 0.05, 0.2)));
+        (key) => setVolume(keyStep(key, state.volume, 0, 1, 0.05, 0.2)));
       let turned = 0;
       const moveTo = (index) => {
         const to = Math.min(Number($("dial").max), Math.max(0, index));
