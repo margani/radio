@@ -1,293 +1,258 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SomaFM — Ambient & Electronic Radio Client</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230ea5e9'/%3E%3Cpath d='M12 9l12 7-12 7z' fill='%2309090b'/%3E%3C/svg%3E">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SomaFM Radio</title>
+  <meta name="description" content="A small, unofficial radio for SomaFM stations.">
+  <meta name="theme-color" content="#d9d4c7">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preload" href="/fonts/barlow-semi-condensed-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
   <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            surface: {
-              950: '#09090b',
-              900: '#121216',
-              850: '#18181f',
-              800: '#22222b',
-              700: '#2e2e3a',
-            },
-            accent: {
-              400: '#38bdf8',
-              500: '#0ea5e9',
-              600: '#0284c7',
-            }
-          }
-        }
-      }
-    }
+    // Before first paint, so a saved theme never flashes the default one.
+    (function () {
+      var t = "auto";
+      try { t = localStorage.getItem("somafm_theme_v1") || "auto"; } catch (e) {}
+      if (t === "auto") t = matchMedia("(prefers-color-scheme: dark)").matches ? "graphite" : "ivory";
+      document.documentElement.dataset.theme = t;
+    })();
   </script>
   <style>
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #09090b;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #27272a;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #3f3f46;
-    }
-    @keyframes eq1 {
-      0%, 100% { height: 25%; }
-      50% { height: 100%; }
-    }
-    @keyframes eq2 {
-      0%, 100% { height: 85%; }
-      50% { height: 20%; }
-    }
-    @keyframes eq3 {
-      0%, 100% { height: 45%; }
-      50% { height: 95%; }
-    }
-    @keyframes eq4 {
-      0%, 100% { height: 90%; }
-      50% { height: 35%; }
-    }
-    .eq-playing .bar-1 { animation: eq1 0.8s ease-in-out infinite; }
-    .eq-playing .bar-2 { animation: eq2 0.65s ease-in-out infinite; }
-    .eq-playing .bar-3 { animation: eq3 0.9s ease-in-out infinite; }
-    .eq-playing .bar-4 { animation: eq4 0.7s ease-in-out infinite; }
-    .eq-paused .bar { height: 20% !important; transition: height 0.2s ease; }
+    @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-500-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+    @font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+    @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-ext-500-normal.woff2) format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF; }
+    @font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF; }
 
-    input[type="range"] {
-      -webkit-appearance: none;
-      background: transparent;
+    /* A theme is a cabinet (case, ink, trim), a lit dial window and a needle. */
+    :root, [data-theme="ivory"] {
+      color-scheme: light;
+      --room: #d9d4c7; --case: #f3eee1; --case-2: #e4ddcb; --ink: #2b2822; --ink-2: #625c4f; --line: #c9c0aa;
+      --glass: #f6dfa6; --glass-ink: #34270c; --glass-ink-2: #6b5624; --needle: #b3261e; --key: #2b2822; --key-ink: #f6efdc;
     }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 4px;
-      border-radius: 999px;
-      background: #2e2e3a;
+    [data-theme="graphite"] {
+      color-scheme: dark;
+      --room: #111315; --case: #24272b; --case-2: #1c1f22; --ink: #eceae4; --ink-2: #a5a8ab; --line: #3b4046;
+      --glass: #15181a; --glass-ink: #ffc864; --glass-ink-2: #c0a070; --needle: #ff6a4d; --key: #ffc864; --key-ink: #1b1306;
     }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      height: 14px;
-      width: 14px;
-      border-radius: 50%;
-      background: #38bdf8;
-      margin-top: -5px;
-      cursor: pointer;
-      transition: transform 0.15s ease;
+    [data-theme="walnut"] {
+      color-scheme: dark;
+      --room: #241710; --case: #5a3620; --case-2: #46291a; --ink: #f8ead2; --ink-2: #d6bd98; --line: #7d5436;
+      --glass: #efd391; --glass-ink: #2f1d08; --glass-ink-2: #654a1c; --needle: #a11d12; --key: #d9ad5b; --key-ink: #2a1806;
     }
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.2);
+    [data-theme="teal"] {
+      color-scheme: light;
+      --room: #b9d3cd; --case: #1f6f6b; --case-2: #185955; --ink: #f4fbf8; --ink-2: #c4e2db; --line: #4a928c;
+      --glass: #f2f0e2; --glass-ink: #12312f; --glass-ink-2: #46625e; --needle: #d2461f; --key: #f2f0e2; --key-ink: #144643;
     }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html { background: var(--room); }
+    body {
+      min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      font: 500 15px/1.3 Barlow, system-ui, sans-serif; color: var(--ink);
+      -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+    }
+    ::selection { background: var(--key); color: var(--key-ink); }
+    button, input, select { font: inherit; color: inherit; }
+    button { background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+    button:disabled { opacity: .35; cursor: default; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .window :focus-visible { outline-color: var(--glass-ink); }
+    svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    svg.i.solid { fill: currentColor; }
+
+    .stage { width: min(460px, 100%); display: flex; flex-direction: column; gap: 10px; }
+    h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    .radio {
+      background: var(--case); border: 1px solid var(--line); border-radius: 22px; padding: 12px;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 22px 44px -22px rgb(0 0 0 / .55), 0 3px 8px -3px rgb(0 0 0 / .25);
+    }
+    [data-theme="walnut"] .radio {
+      background-image: repeating-linear-gradient(178deg, rgb(0 0 0 / .13) 0 2px, transparent 2px 7px, rgb(255 220 170 / .05) 7px 8px, transparent 8px 13px);
+    }
+
+    .window { background: var(--glass); color: var(--glass-ink); border-radius: 12px; padding: 10px 12px 4px; box-shadow: inset 0 2px 7px rgb(0 0 0 / .28); }
+    .now { display: flex; align-items: center; gap: 12px; }
+    .art { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex: none; background: rgb(0 0 0 / .12); }
+    .meta { min-width: 0; flex: 1; }
+    .station { display: block; font-size: 21px; font-weight: 600; line-height: 1.15; }
+    .station, .track, .row b, .row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track { color: var(--glass-ink-2); }
+    .eq { display: flex; align-items: flex-end; gap: 2px; height: 18px; flex: none; }
+    .eq i { width: 3px; height: 100%; background: currentColor; border-radius: 1px; transform-origin: bottom; transform: scaleY(.18); }
+    .playing .eq i { animation: eq .8s ease-in-out infinite alternate; }
+    .playing .eq i:nth-child(2) { animation-duration: .55s; }
+    .playing .eq i:nth-child(3) { animation-duration: .95s; }
+    .playing .eq i:nth-child(4) { animation-duration: .65s; }
+    .buffering .eq i { animation: eq .4s ease-in-out infinite alternate; opacity: .45; }
+    @keyframes eq { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+
+    /* The dial: a range input over the stations, drawn as a tuning scale with a needle. */
+    .dial {
+      display: block; width: 100%; height: 32px; margin-top: 4px; appearance: none; cursor: ew-resize;
+      background:
+        repeating-linear-gradient(90deg, var(--glass-ink-2) 0 1px, transparent 1px 10%) 0 8px / calc(100% - 3px) 14px no-repeat,
+        repeating-linear-gradient(90deg, var(--glass-ink-2) 0 1px, transparent 1px 2%) 0 12px / 100% 6px no-repeat;
+    }
+    .dial::-webkit-slider-thumb { appearance: none; width: 3px; height: 28px; border-radius: 2px; background: var(--needle); }
+    .dial::-moz-range-thumb { width: 3px; height: 28px; border: 0; border-radius: 2px; background: var(--needle); }
+
+    .controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+    .group { display: flex; align-items: center; gap: 6px; }
+    .btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: var(--case-2); }
+    .btn:not(:disabled):hover { border-color: var(--ink-2); }
+    .btn:not(:disabled):active { transform: translateY(1px); }
+    .btn[aria-pressed="true"], .btn[aria-expanded="true"] { background: var(--key); color: var(--key-ink); border-color: var(--key); }
+    .btn.play { width: 52px; height: 52px; background: var(--key); color: var(--key-ink); border-color: var(--key); box-shadow: 0 4px 8px -3px rgb(0 0 0 / .45); }
+    .btn.play svg { width: 24px; height: 24px; }
+
+    .volume { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .volume .mute { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); }
+    .volume input { flex: 1; min-width: 0; height: 32px; appearance: none; background: transparent; cursor: pointer; }
+    .volume input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: var(--line); }
+    .volume input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--ink); }
+    .volume input::-moz-range-track { height: 4px; border-radius: 4px; background: var(--line); }
+    .volume input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--ink); }
+    select, .search {
+      height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--case-2); padding: 0 8px; cursor: pointer;
+    }
+    option { background: var(--case-2); color: var(--ink); }
+    .offline { color: var(--ink-2); font-size: 13px; margin-top: 6px; text-align: center; }
+
+    .panel { background: var(--case); border: 1px solid var(--line); border-radius: 18px; padding: 10px; box-shadow: 0 18px 36px -22px rgb(0 0 0 / .5); }
+    .themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .themes button { display: grid; justify-items: center; gap: 5px; padding: 6px 0; border-radius: 10px; font-size: 13px; }
+    .themes button span { width: 30px; height: 20px; border-radius: 6px; border: 1px solid rgb(128 128 128 / .6); }
+    .themes button[aria-pressed="true"] { background: var(--case-2); box-shadow: inset 0 0 0 1px var(--ink-2); }
+
+    .stations { display: flex; flex-direction: column; gap: 8px; height: min(380px, calc(100dvh - 285px)); min-height: 260px; }
+    .filters { display: flex; gap: 6px; }
+    .search { flex: 1; min-width: 0; cursor: text; }
+    .search::placeholder { color: var(--ink-2); opacity: 1; }
+    .tabs { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; flex: none; }
+    .tabs button { padding: 0 9px; border-radius: 6px; }
+    .tabs button[aria-pressed="true"] { background: var(--key); color: var(--key-ink); }
+    select#genre-select { max-width: 104px; }
+    .list { flex: 1; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
+    .item { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+    .item:hover, .item.current { background: var(--case-2); }
+    .row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px; text-align: left; border-radius: 10px; }
+    .row img { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; flex: none; background: var(--case-2); }
+    .row span { min-width: 0; display: grid; }
+    .row b { font-weight: 600; }
+    .row small { font-size: 13px; color: var(--ink-2); }
+    .item.current b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--needle); }
+    .mini { width: 32px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); flex: none; }
+    .mini svg.i { width: 17px; height: 17px; }
+    .mini.on { color: var(--ink); }
+    .empty { color: var(--ink-2); text-align: center; padding: 32px 16px; }
+    .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+    .foot a { color: inherit; text-underline-offset: 3px; }
+    .foot button { text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100% - 24px);
+      background: var(--ink); color: var(--case); padding: 8px 14px; border-radius: 10px; z-index: 5; pointer-events: none;
+      transition: opacity .2s ease-out;
+    }
+    .toast:empty { opacity: 0; }
+    @media (max-width: 359px) {
+      .group { gap: 3px; }
+      .btn { width: 36px; height: 36px; }
+      .btn.play { width: 44px; height: 44px; }
+      .filters { flex-wrap: wrap; }
+      .search { flex-basis: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) { .eq i { animation: none !important; } .playing .eq i { transform: scaleY(.7); } }
   </style>
 </head>
-<body class="bg-surface-950 text-zinc-100 antialiased min-h-screen flex flex-col selection:bg-accent-500/30 selection:text-accent-400">
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6v12"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6v12"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+  </svg>
 
-  <header class="sticky top-0 z-30 bg-surface-950/85 backdrop-blur-xl border-b border-zinc-800/70">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-accent-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-accent-500/20">
-              <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
-              </svg>
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h1 class="text-lg font-semibold tracking-tight text-white">SomaFM</h1>
-                <span id="api-status-badge" class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Live API</span>
-              </div>
-              <p class="text-xs text-zinc-400">Listener-supported commercial-free underground radio</p>
-            </div>
+  <main class="stage">
+    <h1>SomaFM Radio</h1>
+    <section class="radio" id="radio" aria-label="Player">
+      <div class="window">
+        <div class="now">
+          <img class="art" id="art" src="/icons/icon.svg" alt="">
+          <div class="meta">
+            <span class="station" id="station">SomaFM</span>
+            <p class="track" id="track" aria-live="polite">Tuning in the station list…</p>
           </div>
-
-          <div class="flex md:hidden items-center gap-1.5">
-            <button onclick="exportFavorites()" title="Export Favorites JSON" class="p-2 rounded-lg bg-surface-850 hover:bg-surface-800 text-zinc-300 border border-zinc-800 transition">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-            </button>
-            <button onclick="triggerImport()" title="Import Favorites JSON" class="p-2 rounded-lg bg-surface-850 hover:bg-surface-800 text-zinc-300 border border-zinc-800 transition">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-            </button>
-          </div>
+          <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         </div>
+        <input class="dial" id="dial" type="range" min="0" max="0" step="1" value="0" aria-label="Tune station">
+      </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-          <div class="relative flex-1 sm:w-64">
-            <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-            </svg>
-            <input id="search-input" type="text" placeholder="Search stations, tracks, genres..." class="w-full pl-9 pr-8 py-2 text-sm bg-surface-900 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-accent-500/60 focus:ring-1 focus:ring-accent-500/40 transition">
-            <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          <div class="inline-flex p-1 rounded-xl bg-surface-900 border border-zinc-800">
-            <button id="tab-all" onclick="setViewMode('all')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-surface-800 text-white shadow-sm transition">
-              All <span id="count-all" class="ml-1 text-zinc-400 font-mono">0</span>
-            </button>
-            <button id="tab-fav" onclick="setViewMode('favorites')" class="px-3 py-1.5 text-xs font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-              </svg>
-              Favorites <span id="count-fav" class="font-mono text-zinc-400">0</span>
-            </button>
-          </div>
-
-          <div class="hidden md:flex items-center gap-1.5">
-            <button onclick="exportFavorites()" title="Export Favorites JSON" class="px-2.5 py-2 rounded-xl bg-surface-900 hover:bg-surface-800 text-xs font-medium text-zinc-300 border border-zinc-800 flex items-center gap-1.5 transition">
-              <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              Export
-            </button>
-            <button onclick="triggerImport()" title="Import Favorites JSON" class="px-2.5 py-2 rounded-xl bg-surface-900 hover:bg-surface-800 text-xs font-medium text-zinc-300 border border-zinc-800 flex items-center gap-1.5 transition">
-              <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-              Import
-            </button>
-          </div>
-          <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" onchange="handleImportFile(event)">
+      <div class="controls">
+        <div class="group">
+          <button class="btn" id="prev" aria-label="Previous station"><svg class="i"><use href="#i-prev"/></svg></button>
+          <button class="btn play" id="play" aria-label="Play"><svg class="i solid"><use id="play-icon" href="#i-play"/></svg></button>
+          <button class="btn" id="next" aria-label="Next station"><svg class="i"><use href="#i-next"/></svg></button>
+        </div>
+        <div class="group">
+          <button class="btn" id="fav" aria-label="Favorite this station" aria-pressed="false" disabled><svg class="i"><use href="#i-star"/></svg></button>
+          <button class="btn" id="list-btn" aria-label="Stations" aria-expanded="false" aria-controls="stations"><svg class="i"><use href="#i-list"/></svg></button>
+          <button class="btn" id="theme-btn" aria-label="Theme" aria-expanded="false" aria-controls="themes"><svg class="i"><use href="#i-theme"/></svg></button>
         </div>
       </div>
 
-      <div id="genre-bar" class="flex items-center gap-1.5 overflow-x-auto pt-3 pb-1 no-scrollbar"></div>
-    </div>
-  </header>
-
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-36">
-    <div id="favorites-quick-strip" class="hidden mb-6 p-3.5 rounded-2xl bg-surface-900/80 border border-zinc-800/80">
-      <div class="flex items-center justify-between mb-2.5">
-        <span class="text-xs font-medium uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-          <svg class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-          </svg>
-          Pinned Favorites (Quick Switch & Reorder)
-        </span>
-        <span class="text-[11px] text-zinc-500">Use arrows to reorder</span>
+      <div class="volume">
+        <button class="mute" id="mute" aria-label="Mute" aria-pressed="false"><svg class="i"><use id="mute-icon" href="#i-vol"/></svg></button>
+        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.85" aria-label="Volume">
+        <select id="quality" aria-label="Stream quality">
+          <option value="128-mp3">128k MP3</option>
+          <option value="64-aac">64k AAC</option>
+        </select>
       </div>
-      <div id="quick-fav-list" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
-    </div>
+      <p class="offline" id="offline" hidden>SomaFM list unreachable. Showing a saved list.</p>
+    </section>
 
-    <div id="loading-state" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-      <div class="h-44 rounded-2xl bg-surface-900 border border-zinc-800/60 animate-pulse"></div>
-    </div>
+    <section class="panel themes" id="themes" aria-label="Theme" hidden>
+      <button data-theme-choice="auto"><span style="background:linear-gradient(90deg,#f3eee1 50%,#24272b 50%)"></span>Auto</button>
+      <button data-theme-choice="ivory"><span style="background:#f3eee1"></span>Ivory</button>
+      <button data-theme-choice="graphite"><span style="background:#24272b"></span>Graphite</button>
+      <button data-theme-choice="walnut"><span style="background:#5a3620"></span>Walnut</button>
+      <button data-theme-choice="teal"><span style="background:#1f6f6b"></span>Teal</button>
+    </section>
 
-    <div id="empty-state" class="hidden py-20 text-center">
-      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-surface-900 border border-zinc-800 flex items-center justify-center text-zinc-500">
-        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-        </svg>
+    <section class="panel stations" id="stations" aria-label="Stations" hidden>
+      <div class="filters">
+        <input class="search" id="search" type="search" placeholder="Search" aria-label="Search stations">
+        <select id="genre-select" aria-label="Genre"></select>
+        <div class="tabs">
+          <button id="tab-all" aria-pressed="true">All</button>
+          <button id="tab-fav" aria-pressed="false">Favorites</button>
+        </div>
       </div>
-      <h3 class="text-base font-medium text-zinc-200">No channels found</h3>
-      <p id="empty-state-desc" class="text-sm text-zinc-500 mt-1 max-w-md mx-auto">Try clearing your search filter or switching back to all channels.</p>
-      <button onclick="resetFilters()" class="mt-4 px-4 py-2 text-xs font-medium rounded-xl bg-surface-850 hover:bg-surface-800 text-zinc-200 border border-zinc-700 transition">Reset Filters</button>
-    </div>
-
-    <div id="channels-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      <ul class="list" id="list"></ul>
+      <div class="foot">
+        <a href="https://somafm.com/support/" target="_blank" rel="noopener">Support SomaFM</a>
+        <span>Favorites: <button id="export">Export</button><button id="import">Import</button></span>
+        <input id="import-file" type="file" accept=".json,application/json" hidden>
+      </div>
+    </section>
   </main>
 
-  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-  <footer class="fixed bottom-0 inset-x-0 z-40 bg-surface-900/95 backdrop-blur-2xl border-t border-zinc-800/90 shadow-2xl shadow-black">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-      <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div class="flex items-center gap-3.5 w-full sm:w-auto sm:flex-1 min-w-0">
-          <div class="relative w-12 h-12 rounded-xl overflow-hidden bg-surface-800 border border-zinc-700/70 shrink-0">
-            <img id="player-artwork" src="https://placehold.co/120x120/18181f/38bdf8?text=SomaFM" alt="Station Artwork" class="w-full h-full object-cover">
-            <div id="player-buffering" class="hidden absolute inset-0 bg-black/60 flex items-center justify-center">
-              <div class="w-5 h-5 border-2 border-accent-400 border-t-transparent rounded-full animate-spin"></div>
-            </div>
-          </div>
-
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <span id="player-station-name" class="text-sm font-semibold text-white truncate">Select a station to listen</span>
-              <div id="visualizer" class="eq-paused flex items-end gap-0.5 h-3.5 shrink-0" aria-hidden="true">
-                <span class="bar bar-1 w-0.5 bg-accent-400 rounded-full"></span>
-                <span class="bar bar-2 w-0.5 bg-accent-400 rounded-full"></span>
-                <span class="bar bar-3 w-0.5 bg-accent-400 rounded-full"></span>
-                <span class="bar bar-4 w-0.5 bg-accent-400 rounded-full"></span>
-              </div>
-            </div>
-            <p id="player-track" class="text-xs text-zinc-400 truncate mt-0.5 font-mono">Ready • Direct Icecast Stream</p>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between sm:justify-end gap-3 sm:gap-5 w-full sm:w-auto">
-          <div class="flex items-center gap-2">
-            <button id="player-fav-btn" onclick="toggleCurrentFavorite()" disabled title="Favorite Current Station" class="p-2.5 rounded-xl bg-surface-850 hover:bg-surface-800 disabled:opacity-40 text-zinc-400 border border-zinc-800 transition">
-              <svg id="player-fav-icon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
-              </svg>
-            </button>
-
-            <button id="play-pause-btn" onclick="togglePlayPause()" class="w-11 h-11 rounded-full bg-accent-500 hover:bg-accent-400 text-surface-950 flex items-center justify-center shadow-lg shadow-accent-500/25 transition active:scale-95">
-              <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
-              </svg>
-              <svg id="icon-pause" class="hidden w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
-              </svg>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2 bg-surface-850 px-2.5 py-1.5 rounded-xl border border-zinc-800">
-            <span class="text-[10px] font-mono uppercase text-zinc-500 hidden md:inline">Stream</span>
-            <select id="quality-select" onchange="changeQuality(this.value)" class="bg-transparent text-xs font-mono text-zinc-200 focus:outline-none cursor-pointer">
-              <option value="128-mp3" class="bg-surface-900">128k MP3</option>
-              <option value="64-aac" class="bg-surface-900">64k AAC</option>
-            </select>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button id="mute-btn" onclick="toggleMute()" title="Toggle Mute" class="p-2 rounded-lg text-zinc-400 hover:text-white transition">
-              <svg id="icon-vol-high" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
-              </svg>
-              <svg id="icon-vol-muted" class="hidden w-4 h-4 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.531V19.94a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.506-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.395C2.806 8.757 3.63 8.25 4.51 8.25H6.75z" />
-              </svg>
-            </button>
-            <input id="volume-slider" type="range" min="0" max="1" step="0.01" value="0.85" oninput="setVolume(this.value)" class="w-20 sm:w-24">
-          </div>
-        </div>
-      </div>
-    </div>
-  </footer>
-
-  <audio id="radio-audio" preload="none" crossorigin="anonymous"></audio>
+  <div class="toast" id="toast" role="status"></div>
+  <audio id="audio" preload="none" crossorigin="anonymous"></audio>
 
   <script>
     const FALLBACK_CHANNELS = [
@@ -415,109 +380,63 @@
 
     const STORAGE_FAVS_KEY = "somafm_favorites_v1";
     const STORAGE_PREFS_KEY = "somafm_prefs_v1";
+    const STORAGE_THEME_KEY = "somafm_theme_v1";
+    const STORAGE_LAST_KEY = "somafm_last_v1";
+    const NO_ART = "/icons/icon.svg";
 
-    let state = {
-      channels: [],
-      favorites: [],
-      viewMode: "all",
-      selectedGenre: "all",
-      searchQuery: "",
-      currentChannelId: null,
-      isPlaying: false,
-      quality: "128-mp3",
-      volume: 0.85,
-      isMuted: false,
-      usingFallback: false
+    const state = {
+      channels: [], favorites: [], viewMode: "all", genre: "all", query: "",
+      current: null, quality: "128-mp3", volume: 0.85, muted: false
     };
 
-    const audio = document.getElementById("radio-audio");
+    const $ = (id) => document.getElementById(id);
+    const audio = $("audio");
+
+    function store(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) {}
+    }
+    function stored(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
 
     function loadSavedState() {
       try {
-        const savedFavs = localStorage.getItem(STORAGE_FAVS_KEY);
-        if (savedFavs) {
-          const parsed = JSON.parse(savedFavs);
-          if (Array.isArray(parsed)) state.favorites = parsed;
-        }
-        const savedPrefs = localStorage.getItem(STORAGE_PREFS_KEY);
-        if (savedPrefs) {
-          const prefs = JSON.parse(savedPrefs);
-          if (prefs.quality) state.quality = prefs.quality;
-          if (typeof prefs.volume === "number") state.volume = prefs.volume;
-          if (typeof prefs.isMuted === "boolean") state.isMuted = prefs.isMuted;
-        }
+        const favs = JSON.parse(stored(STORAGE_FAVS_KEY));
+        if (Array.isArray(favs)) state.favorites = favs;
+        const prefs = JSON.parse(stored(STORAGE_PREFS_KEY)) || {};
+        if (prefs.quality) state.quality = prefs.quality;
+        if (typeof prefs.volume === "number") state.volume = prefs.volume;
+        if (typeof prefs.isMuted === "boolean") state.muted = prefs.isMuted;
       } catch (e) {}
-
-      audio.volume = state.isMuted ? 0 : state.volume;
-      document.getElementById("volume-slider").value = state.volume;
-      document.getElementById("quality-select").value = state.quality;
-      updateVolumeIcons();
+      state.current = stored(STORAGE_LAST_KEY);
+      $("volume").value = state.volume;
+      $("quality").value = state.quality;
+      applyVolume();
     }
 
-    function saveFavorites() {
-      try {
-        localStorage.setItem(STORAGE_FAVS_KEY, JSON.stringify(state.favorites));
-      } catch (e) {}
-    }
+    const saveFavorites = () => store(STORAGE_FAVS_KEY, JSON.stringify(state.favorites));
+    const savePrefs = () => store(STORAGE_PREFS_KEY, JSON.stringify({ quality: state.quality, volume: state.volume, isMuted: state.muted }));
+    const channelById = (id) => state.channels.find((c) => c.id === id);
+    // Alphabetical, so a station keeps its place on the dial while listener counts change.
+    const dialIds = () => state.channels.slice().sort((a, b) => a.title.localeCompare(b.title)).map((c) => c.id);
 
-    function savePrefs() {
+    async function fetchChannels() {
       try {
-        localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify({
-          quality: state.quality,
-          volume: state.volume,
-          isMuted: state.isMuted
-        }));
-      } catch (e) {}
-    }
-
-    async function fetchChannels(isBackgroundRefresh = false) {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 8000);
-        const response = await fetch("https://api.somafm.com/channels.json", {
-          signal: controller.signal,
-          cache: "no-store"
-        });
-        clearTimeout(timeoutId);
-
+        const response = await fetch("https://api.somafm.com/channels.json", { signal: AbortSignal.timeout(8000), cache: "no-store" });
         if (!response.ok) throw new Error("API status " + response.status);
         const data = await response.json();
-        if (!data || !Array.isArray(data.channels)) throw new Error("Invalid API payload");
-
+        if (!data || !Array.isArray(data.channels) || !data.channels.length) throw new Error("Invalid API payload");
         state.channels = data.channels.sort((a, b) => Number(b.listeners || 0) - Number(a.listeners || 0));
-        state.usingFallback = false;
-        updateApiStatusBadge(true);
+        $("offline").hidden = true;
       } catch (err) {
-        if (state.channels.length === 0) {
+        if (!state.channels.length) {
           state.channels = [...FALLBACK_CHANNELS];
-          state.usingFallback = true;
-          updateApiStatusBadge(false);
-          if (!isBackgroundRefresh) {
-            showToast("Using offline station directory (Live API unreachable)", "warning");
-          }
+          $("offline").hidden = false;
         }
       }
-
-      if (!isBackgroundRefresh) {
-        document.getElementById("loading-state").classList.add("hidden");
-        renderGenreTags();
-      }
-
-      updateCounts();
-      renderQuickFavorites();
-      renderChannels();
-      syncActivePlayerMetadata();
-    }
-
-    function updateApiStatusBadge(isLive) {
-      const badge = document.getElementById("api-status-badge");
-      if (isLive) {
-        badge.textContent = "Live API";
-        badge.className = "text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
-      } else {
-        badge.textContent = "Fallback Mode";
-        badge.className = "text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20";
-      }
+      renderGenres();
+      renderList();
+      renderPlayer();
     }
 
     // Stations without a 64k AAC stream (the server answers 404, so they never started).
@@ -529,547 +448,304 @@
       return `https://ice1.somafm.com/${channelId}-128-mp3`;
     }
 
-    function playChannel(channelId) {
-      const channel = state.channels.find(c => c.id === channelId);
-      if (!channel) return;
+    function stepChannel(ids, current, direction) {
+      if (!ids.length) return null;
+      const i = ids.indexOf(current);
+      if (i === -1) return ids[0];
+      return ids[(i + direction + ids.length) % ids.length];
+    }
 
-      const isSameChannel = state.currentChannelId === channelId;
-      state.currentChannelId = channelId;
-
-      if (isSameChannel && !audio.paused) {
-        audio.pause();
-        return;
-      }
-
-      const streamUrl = getStreamUrl(channelId, state.quality);
-      document.getElementById("player-buffering").classList.remove("hidden");
-
-      audio.src = streamUrl;
-      audio.load();
-      audio.play().catch(() => {
-        document.getElementById("player-buffering").classList.add("hidden");
-        showToast("Unable to start audio stream. Try switching stream quality.", "error");
+    function startStream() {
+      setBuffering(true);
+      audio.src = getStreamUrl(state.current, state.quality);
+      audio.play().catch((err) => {
+        // A newer station replaced this one before it started.
+        if (err.name === "AbortError") return;
+        setBuffering(false);
+        toast("Could not start the stream. Try the other quality.");
       });
-
-      syncActivePlayerMetadata();
-      renderChannels();
-      renderQuickFavorites();
     }
 
-    function togglePlayPause() {
-      if (!state.currentChannelId) {
-        const defaultChannel = state.favorites[0] || (state.channels[0] && state.channels[0].id);
-        if (defaultChannel) playChannel(defaultChannel);
+    function tune(id) {
+      if (!channelById(id)) return;
+      state.current = id;
+      store(STORAGE_LAST_KEY, id);
+      startStream();
+      renderPlayer();
+      renderList();
+    }
+
+    function togglePlay() {
+      if (!audio.paused) return audio.pause();
+      if (channelById(state.current)) return startStream();
+      const first = state.favorites.find(channelById) || (state.channels[0] && state.channels[0].id);
+      if (first) tune(first);
+    }
+
+    // Previous/next stay inside the favorites while one of them is on.
+    function skip(direction) {
+      const favs = state.favorites.filter(channelById);
+      const ids = favs.length > 1 && favs.includes(state.current) ? favs : dialIds();
+      const id = stepChannel(ids, state.current, direction);
+      if (id) tune(id);
+    }
+
+    function setBuffering(on) {
+      $("radio").classList.toggle("buffering", on);
+    }
+
+    function showStation(channel) {
+      $("station").textContent = channel.title;
+      $("track").textContent = channel.lastPlaying || channel.description || "Live";
+      const art = channel.largeimage || channel.image || NO_ART;
+      if ($("art").getAttribute("src") !== art) $("art").src = art;
+    }
+
+    function renderPlayer() {
+      const channel = channelById(state.current);
+      const playing = !audio.paused;
+      const ids = dialIds();
+      $("radio").classList.toggle("playing", playing);
+      $("play-icon").setAttribute("href", playing ? "#i-pause" : "#i-play");
+      $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+      $("dial").max = Math.max(ids.length - 1, 0);
+      $("fav").disabled = !channel;
+      const isFav = !!channel && state.favorites.includes(channel.id);
+      $("fav").setAttribute("aria-pressed", isFav);
+      if (!channel) {
+        $("dial").value = 0;
+        $("track").textContent = "Press play, or turn the dial";
         return;
       }
+      showStation(channel);
+      $("dial").value = ids.indexOf(channel.id);
+      $("dial").setAttribute("aria-valuetext", channel.title);
+      document.title = `${playing ? "▶ " : ""}${channel.title} · SomaFM Radio`;
+      updateMediaSession(channel);
+    }
 
-      if (audio.paused) {
-        document.getElementById("player-buffering").classList.remove("hidden");
-        if (!audio.src) {
-          audio.src = getStreamUrl(state.currentChannelId, state.quality);
-        }
-        audio.play().catch(() => {
-          document.getElementById("player-buffering").classList.add("hidden");
-          showToast("Playback blocked or stream unavailable.", "error");
-        });
-      } else {
-        audio.pause();
+    // Lock screen and headset controls for the installed app.
+    function updateMediaSession(channel) {
+      if (!("mediaSession" in navigator)) return;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: channel.lastPlaying || channel.title,
+        artist: channel.title,
+        album: "SomaFM",
+        artwork: [{ src: channel.largeimage || channel.image || NO_ART }]
+      });
+      navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
+    }
+
+    function renderGenres() {
+      const genres = new Set(state.channels.flatMap((c) => (c.genre || "").toLowerCase().split("|").map((g) => g.trim()).filter(Boolean)));
+      $("genre-select").innerHTML = `<option value="all">All genres</option>` +
+        [...genres].sort().map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g[0].toUpperCase() + g.slice(1))}</option>`).join("");
+      $("genre-select").value = state.genre;
+    }
+
+    function visibleChannels() {
+      let list = state.viewMode === "favorites" ? state.favorites.map(channelById).filter(Boolean) : state.channels;
+      if (state.genre !== "all") {
+        list = list.filter((c) => (c.genre || "").toLowerCase().split("|").map((g) => g.trim()).includes(state.genre));
+      }
+      if (state.query) {
+        list = list.filter((c) => [c.title, c.description, c.genre, c.lastPlaying].join(" ").toLowerCase().includes(state.query));
+      }
+      return list;
+    }
+
+    function renderList() {
+      if ($("stations").hidden) return;
+      const list = visibleChannels();
+      const favView = state.viewMode === "favorites";
+      const reorder = favView && state.genre === "all" && !state.query;
+      const focused = document.activeElement && $("list").contains(document.activeElement)
+        ? [document.activeElement.dataset.act, document.activeElement.dataset.id] : null;
+
+      const button = (act, id, icon, label, extra = "") =>
+        `<button class="mini ${extra}" data-act="${act}" data-id="${id}" aria-label="${label}" title="${label}"><svg class="i ${extra === "on" ? "solid" : ""}"><use href="#i-${icon}"/></svg></button>`;
+
+      $("list").innerHTML = list.map((c, i) => {
+        const id = escapeHtml(c.id);
+        const title = escapeHtml(c.title);
+        const isFav = state.favorites.includes(c.id);
+        return `<li class="item ${c.id === state.current ? "current" : ""}">
+          <button class="row" data-act="play" data-id="${id}" title="${escapeHtml(c.description || "")}">
+            <img src="${escapeHtml(c.image || NO_ART)}" alt="" loading="lazy">
+            <span><b>${title}</b><small>${escapeHtml(c.lastPlaying || c.description || "")}</small></span>
+          </button>
+          ${reorder && i > 0 ? button("up", id, "up", `Move ${title} up`) : ""}
+          ${reorder && i < list.length - 1 ? button("down", id, "down", `Move ${title} down`) : ""}
+          ${button("fav", id, "star", isFav ? `Remove ${title} from favorites` : `Add ${title} to favorites`, isFav ? "on" : "")}
+        </li>`;
+      }).join("") || `<li class="empty">${favView && !state.favorites.length ? "No favorites yet. Star a station to keep it here." : "No station matches. Clear the search or pick another genre."}</li>`;
+
+      if (focused) {
+        const again = $("list").querySelector(`[data-act="${focused[0]}"][data-id="${focused[1]}"]`);
+        if (again) again.focus({ preventScroll: true });
       }
     }
 
-    function changeQuality(newQuality) {
-      state.quality = newQuality;
-      savePrefs();
-      if (state.currentChannelId) {
-        const wasPlaying = !audio.paused;
-        audio.src = getStreamUrl(state.currentChannelId, state.quality);
-        if (wasPlaying) {
-          document.getElementById("player-buffering").classList.remove("hidden");
-          audio.play().catch(() => {});
-        }
-        showToast(`Switched stream format to ${newQuality.toUpperCase()}`, "info");
-      }
-    }
-
-    function setVolume(val) {
-      state.volume = parseFloat(val);
-      if (state.volume > 0 && state.isMuted) {
-        state.isMuted = false;
-      }
-      audio.volume = state.isMuted ? 0 : state.volume;
-      updateVolumeIcons();
-      savePrefs();
-    }
-
-    function toggleMute() {
-      state.isMuted = !state.isMuted;
-      audio.volume = state.isMuted ? 0 : state.volume;
-      updateVolumeIcons();
-      savePrefs();
-    }
-
-    function updateVolumeIcons() {
-      const highIcon = document.getElementById("icon-vol-high");
-      const mutedIcon = document.getElementById("icon-vol-muted");
-      if (state.isMuted || state.volume === 0) {
-        highIcon.classList.add("hidden");
-        mutedIcon.classList.remove("hidden");
-      } else {
-        highIcon.classList.remove("hidden");
-        mutedIcon.classList.add("hidden");
-      }
-    }
-
-    audio.addEventListener("playing", () => {
-      state.isPlaying = true;
-      document.getElementById("player-buffering").classList.add("hidden");
-      document.getElementById("icon-play").classList.add("hidden");
-      document.getElementById("icon-pause").classList.remove("hidden");
-      const vis = document.getElementById("visualizer");
-      vis.classList.remove("eq-paused");
-      vis.classList.add("eq-playing");
-      renderChannels();
-      renderQuickFavorites();
-    });
-
-    audio.addEventListener("pause", () => {
-      state.isPlaying = false;
-      document.getElementById("player-buffering").classList.add("hidden");
-      document.getElementById("icon-play").classList.remove("hidden");
-      document.getElementById("icon-pause").classList.add("hidden");
-      const vis = document.getElementById("visualizer");
-      vis.classList.remove("eq-playing");
-      vis.classList.add("eq-paused");
-      renderChannels();
-      renderQuickFavorites();
-    });
-
-    audio.addEventListener("waiting", () => {
-      document.getElementById("player-buffering").classList.remove("hidden");
-    });
-
-    audio.addEventListener("error", () => {
-      state.isPlaying = false;
-      document.getElementById("player-buffering").classList.add("hidden");
-      document.getElementById("icon-play").classList.remove("hidden");
-      document.getElementById("icon-pause").classList.add("hidden");
-      showToast("Stream connection interrupted. Retrying or try alternate quality.", "error");
-    });
-
-    function syncActivePlayerMetadata() {
-      const favBtn = document.getElementById("player-fav-btn");
-      const favIcon = document.getElementById("player-fav-icon");
-
-      if (!state.currentChannelId) {
-        favBtn.disabled = true;
-        return;
-      }
-
-      const channel = state.channels.find(c => c.id === state.currentChannelId);
-      if (!channel) return;
-
-      favBtn.disabled = false;
-      const isFav = state.favorites.includes(channel.id);
-      if (isFav) {
-        favIcon.setAttribute("fill", "currentColor");
-        favBtn.classList.add("text-amber-400", "border-amber-500/30");
-        favBtn.classList.remove("text-zinc-400");
-      } else {
-        favIcon.setAttribute("fill", "none");
-        favBtn.classList.remove("text-amber-400", "border-amber-500/30");
-        favBtn.classList.add("text-zinc-400");
-      }
-
-      const artworkEl = document.getElementById("player-artwork");
-      artworkEl.src = channel.largeimage || channel.image || `https://placehold.co/120x120/18181f/38bdf8?text=${encodeURIComponent(channel.title)}`;
-      artworkEl.onerror = () => {
-        artworkEl.src = `https://placehold.co/120x120/18181f/38bdf8?text=${encodeURIComponent(channel.id.toUpperCase())}`;
-      };
-
-      document.getElementById("player-station-name").textContent = channel.title;
-      document.getElementById("player-track").textContent = channel.lastPlaying || channel.description || "Live Ambient Radio";
-      document.title = state.isPlaying ? `▶ ${channel.title} — SomaFM` : `${channel.title} — SomaFM`;
-    }
-
-    function toggleFavorite(channelId, event) {
-      if (event) event.stopPropagation();
-      const idx = state.favorites.indexOf(channelId);
-      const channel = state.channels.find(c => c.id === channelId);
-      const name = channel ? channel.title : channelId;
-
-      if (idx === -1) {
-        state.favorites.push(channelId);
-        showToast(`Added "${name}" to favorites`, "success");
-      } else {
-        state.favorites.splice(idx, 1);
-        showToast(`Removed "${name}" from favorites`, "info");
-      }
-
+    function toggleFavorite(id) {
+      const i = state.favorites.indexOf(id);
+      const name = channelById(id)?.title || id;
+      if (i === -1) state.favorites.push(id); else state.favorites.splice(i, 1);
+      toast(i === -1 ? `Added ${name} to favorites` : `Removed ${name} from favorites`);
       saveFavorites();
-      updateCounts();
-      renderQuickFavorites();
-      renderChannels();
-      syncActivePlayerMetadata();
+      renderList();
+      renderPlayer();
     }
 
-    function toggleCurrentFavorite() {
-      if (state.currentChannelId) {
-        toggleFavorite(state.currentChannelId);
-      }
-    }
-
-    function moveFavorite(channelId, direction, event) {
-      if (event) event.stopPropagation();
-      const idx = state.favorites.indexOf(channelId);
-      if (idx === -1) return;
-      const targetIdx = idx + direction;
-      if (targetIdx < 0 || targetIdx >= state.favorites.length) return;
-
-      const temp = state.favorites[idx];
-      state.favorites[idx] = state.favorites[targetIdx];
-      state.favorites[targetIdx] = temp;
-
+    function moveFavorite(id, direction) {
+      // Skip over saved ids the current station list does not have.
+      const shown = state.favorites.filter(channelById);
+      const other = shown[shown.indexOf(id) + direction];
+      if (!other) return;
+      const a = state.favorites.indexOf(id);
+      const b = state.favorites.indexOf(other);
+      [state.favorites[a], state.favorites[b]] = [state.favorites[b], state.favorites[a]];
       saveFavorites();
-      renderQuickFavorites();
-      if (state.viewMode === "favorites") renderChannels();
+      renderList();
     }
 
     function exportFavorites() {
-      const payload = {
-        app: "SomaFM Web Client",
-        exportedAt: new Date().toISOString(),
-        favorites: state.favorites
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
+      const payload = { app: "SomaFM Web Client", exportedAt: new Date().toISOString(), favorites: state.favorites };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
       a.download = `somafm-favorites-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
       a.click();
-      document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast(`Exported ${state.favorites.length} favorite stations`, "success");
+      toast(`Exported ${state.favorites.length} favorites`);
     }
 
-    function triggerImport() {
-      document.getElementById("import-file-input").click();
-    }
-
-    function handleImportFile(event) {
+    async function importFavorites(event) {
       const file = event.target.files[0];
       if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const list = Array.isArray(parsed) ? parsed : parsed.favorites;
+        if (!Array.isArray(list)) throw new Error("Invalid format");
+        const known = new Set(state.channels.map((c) => c.id));
+        state.favorites = [...new Set([...state.favorites, ...list.filter((id) => typeof id === "string" && (!known.size || known.has(id)))])];
+        saveFavorites();
+        renderList();
+        renderPlayer();
+        toast(`Imported. ${state.favorites.length} favorites saved`);
+      } catch (err) {
+        toast("That file is not a favorites export");
+      }
+      event.target.value = "";
+    }
 
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          const importedList = Array.isArray(parsed) ? parsed : parsed.favorites;
-          if (!Array.isArray(importedList)) throw new Error("Invalid format");
+    function applyVolume() {
+      audio.volume = state.muted ? 0 : state.volume;
+      const silent = state.muted || state.volume === 0;
+      $("mute-icon").setAttribute("href", silent ? "#i-mute" : "#i-vol");
+      $("mute").setAttribute("aria-pressed", state.muted);
+    }
 
-          const validIds = new Set(state.channels.map(c => c.id));
-          const sanitized = importedList.filter(id => typeof id === "string" && (validIds.size === 0 || validIds.has(id)));
-          const merged = Array.from(new Set([...state.favorites, ...sanitized]));
+    function applyTheme(choice) {
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = choice === "auto" ? (dark ? "graphite" : "ivory") : choice;
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue("--room").trim();
+      document.querySelectorAll("[data-theme-choice]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.themeChoice === choice));
+    }
 
-          state.favorites = merged;
-          saveFavorites();
-          updateCounts();
-          renderQuickFavorites();
-          renderChannels();
-          syncActivePlayerMetadata();
-          showToast(`Imported favorites (${merged.length} total saved)`, "success");
-        } catch (err) {
-          showToast("Invalid favorites JSON file", "error");
-        }
-        event.target.value = "";
-      };
-      reader.readAsText(file);
+    function togglePanel(panel) {
+      const open = $(panel).hidden;
+      for (const [name, button] of [["stations", "list-btn"], ["themes", "theme-btn"]]) {
+        $(name).hidden = !(open && name === panel);
+        $(button).setAttribute("aria-expanded", !$(name).hidden);
+      }
+      renderList();
+      if (open && panel === "stations") $("list").querySelector(".current")?.scrollIntoView({ block: "nearest" });
     }
 
     function setViewMode(mode) {
       state.viewMode = mode;
-      const tabAll = document.getElementById("tab-all");
-      const tabFav = document.getElementById("tab-fav");
-
-      if (mode === "all") {
-        tabAll.className = "px-3 py-1.5 text-xs font-medium rounded-lg bg-surface-800 text-white shadow-sm transition";
-        tabFav.className = "px-3 py-1.5 text-xs font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition flex items-center gap-1.5";
-      } else {
-        tabFav.className = "px-3 py-1.5 text-xs font-medium rounded-lg bg-surface-800 text-white shadow-sm transition flex items-center gap-1.5";
-        tabAll.className = "px-3 py-1.5 text-xs font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition";
-      }
-      renderChannels();
+      $("tab-all").setAttribute("aria-pressed", mode === "all");
+      $("tab-fav").setAttribute("aria-pressed", mode === "favorites");
+      renderList();
     }
 
-    function selectGenre(genre) {
-      state.selectedGenre = genre;
-      renderGenreTags();
-      renderChannels();
+    let toastTimer;
+    function toast(message) {
+      $("toast").textContent = message;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 2600);
     }
 
-    function clearSearch() {
-      state.searchQuery = "";
-      document.getElementById("search-input").value = "";
-      document.getElementById("clear-search-btn").classList.add("hidden");
-      renderChannels();
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[c]);
     }
 
-    function resetFilters() {
-      state.searchQuery = "";
-      state.selectedGenre = "all";
-      state.viewMode = "all";
-      document.getElementById("search-input").value = "";
-      document.getElementById("clear-search-btn").classList.add("hidden");
-      setViewMode("all");
-      renderGenreTags();
-      renderChannels();
-    }
-
-    document.getElementById("search-input").addEventListener("input", (e) => {
-      state.searchQuery = e.target.value.trim().toLowerCase();
-      const clearBtn = document.getElementById("clear-search-btn");
-      if (state.searchQuery.length > 0) {
-        clearBtn.classList.remove("hidden");
-      } else {
-        clearBtn.classList.add("hidden");
-      }
-      renderChannels();
+    $("play").onclick = togglePlay;
+    $("prev").onclick = () => skip(-1);
+    $("next").onclick = () => skip(1);
+    $("fav").onclick = () => toggleFavorite(state.current);
+    $("list-btn").onclick = () => togglePanel("stations");
+    $("theme-btn").onclick = () => togglePanel("themes");
+    // While the needle moves only the name changes; the stream starts on release.
+    $("dial").oninput = (e) => { const c = channelById(dialIds()[e.target.value]); if (c) showStation(c); };
+    $("dial").onchange = (e) => { const id = dialIds()[e.target.value]; if (id) tune(id); };
+    $("mute").onclick = () => { state.muted = !state.muted; applyVolume(); savePrefs(); };
+    $("volume").oninput = (e) => { state.volume = Number(e.target.value); state.muted = false; applyVolume(); savePrefs(); };
+    $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };
+    $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
+    $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };
+    $("tab-all").onclick = () => setViewMode("all");
+    $("tab-fav").onclick = () => setViewMode("favorites");
+    $("export").onclick = exportFavorites;
+    $("import").onclick = () => $("import-file").click();
+    $("import-file").onchange = importFavorites;
+    $("list").onclick = (e) => {
+      const button = e.target.closest("[data-act]");
+      if (!button) return;
+      const { act, id } = button.dataset;
+      if (act === "fav") toggleFavorite(id);
+      else if (act === "up") moveFavorite(id, -1);
+      else if (act === "down") moveFavorite(id, 1);
+      else if (id === state.current && !audio.paused) audio.pause();
+      else tune(id);
+    };
+    // Station art that fails to load falls back to the app icon.
+    document.addEventListener("error", (e) => {
+      if (e.target.tagName === "IMG" && e.target.getAttribute("src") !== NO_ART) e.target.src = NO_ART;
+    }, true);
+    $("themes").onclick = (e) => {
+      const button = e.target.closest("[data-theme-choice]");
+      if (!button) return;
+      store(STORAGE_THEME_KEY, button.dataset.themeChoice);
+      applyTheme(button.dataset.themeChoice);
+    };
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(stored(STORAGE_THEME_KEY) || "auto"));
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && !e.target.closest("button, input, select, a")) { e.preventDefault(); togglePlay(); }
+      if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
     });
 
-    function updateCounts() {
-      document.getElementById("count-all").textContent = state.channels.length;
-      const validFavCount = state.favorites.filter(id => state.channels.some(c => c.id === id)).length;
-      document.getElementById("count-fav").textContent = validFavCount;
+    audio.addEventListener("playing", () => { setBuffering(false); renderPlayer(); });
+    audio.addEventListener("pause", () => { setBuffering(false); renderPlayer(); });
+    audio.addEventListener("waiting", () => setBuffering(true));
+    audio.addEventListener("error", () => {
+      setBuffering(false);
+      renderPlayer();
+      toast("The stream stopped. Press play to reconnect.");
+    });
+
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.setActionHandler("play", togglePlay);
+      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("previoustrack", () => skip(-1));
+      navigator.mediaSession.setActionHandler("nexttrack", () => skip(1));
     }
-
-    function renderGenreTags() {
-      const genreCounts = {};
-      state.channels.forEach(ch => {
-        if (!ch.genre) return;
-        ch.genre.split("|").forEach(g => {
-          const clean = g.trim().toLowerCase();
-          if (clean) genreCounts[clean] = (genreCounts[clean] || 0) + 1;
-        });
-      });
-
-      const sortedGenres = Object.keys(genreCounts).sort((a, b) => genreCounts[b] - genreCounts[a]);
-      const bar = document.getElementById("genre-bar");
-
-      const allActive = state.selectedGenre === "all";
-      let html = `
-        <button onclick="selectGenre('all')" class="shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${
-          allActive
-            ? "bg-accent-500/15 text-accent-400 border-accent-500/40"
-            : "bg-surface-900 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
-        }">All Genres</button>
-      `;
-
-      sortedGenres.forEach(genre => {
-        const isActive = state.selectedGenre === genre;
-        const label = genre.charAt(0).toUpperCase() + genre.slice(1);
-        html += `
-          <button onclick="selectGenre('${escapeHtml(genre)}')" class="shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${
-            isActive
-              ? "bg-accent-500/15 text-accent-400 border-accent-500/40"
-              : "bg-surface-900 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
-          }">${escapeHtml(label)} <span class="opacity-60 font-mono text-[10px] ml-0.5">${genreCounts[genre]}</span></button>
-        `;
-      });
-
-      bar.innerHTML = html;
-    }
-
-    function renderQuickFavorites() {
-      const strip = document.getElementById("favorites-quick-strip");
-      const list = document.getElementById("quick-fav-list");
-      const favChannels = state.favorites
-        .map(id => state.channels.find(c => c.id === id))
-        .filter(Boolean);
-
-      if (favChannels.length === 0) {
-        strip.classList.add("hidden");
-        return;
-      }
-
-      strip.classList.remove("hidden");
-      list.innerHTML = favChannels.map((ch, index) => {
-        const isCurrent = state.currentChannelId === ch.id;
-        const isPlayingThis = isCurrent && state.isPlaying;
-        return `
-          <div onclick="playChannel('${ch.id}')" class="group shrink-0 flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 rounded-xl border cursor-pointer transition ${
-            isCurrent
-              ? "bg-accent-500/10 border-accent-500/40 text-white"
-              : "bg-surface-850/90 border-zinc-800 hover:border-zinc-700 text-zinc-300"
-          }">
-            <img src="${escapeHtml(ch.image)}" alt="" onerror="this.src='https://placehold.co/48x48/18181f/38bdf8?text=${encodeURIComponent(ch.id.slice(0,2).toUpperCase())}'" class="w-7 h-7 rounded-lg object-cover">
-            <div class="text-left">
-              <div class="text-xs font-medium leading-tight flex items-center gap-1.5">
-                <span>${escapeHtml(ch.title)}</span>
-                ${isPlayingThis ? '<span class="w-1.5 h-1.5 rounded-full bg-accent-400 animate-ping"></span>' : ''}
-              </div>
-              <div class="text-[10px] text-zinc-500 font-mono">${escapeHtml(ch.listeners || "0")} listeners</div>
-            </div>
-            <div class="flex items-center gap-0.5 ml-1 opacity-60 group-hover:opacity-100">
-              <button onclick="moveFavorite('${ch.id}', -1, event)" ${index === 0 ? "disabled" : ""} title="Move Left" class="p-1 rounded hover:bg-surface-700 disabled:opacity-25 text-zinc-400">
-                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
-              </button>
-              <button onclick="moveFavorite('${ch.id}', 1, event)" ${index === favChannels.length - 1 ? "disabled" : ""} title="Move Right" class="p-1 rounded hover:bg-surface-700 disabled:opacity-25 text-zinc-400">
-                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderChannels() {
-      const grid = document.getElementById("channels-grid");
-      const empty = document.getElementById("empty-state");
-      const emptyDesc = document.getElementById("empty-state-desc");
-
-      let filtered = [...state.channels];
-
-      if (state.viewMode === "favorites") {
-        filtered = state.favorites
-          .map(id => filtered.find(c => c.id === id))
-          .filter(Boolean);
-      }
-
-      if (state.selectedGenre !== "all") {
-        filtered = filtered.filter(ch =>
-          ch.genre && ch.genre.toLowerCase().split("|").map(s => s.trim()).includes(state.selectedGenre)
-        );
-      }
-
-      if (state.searchQuery) {
-        filtered = filtered.filter(ch => {
-          const title = (ch.title || "").toLowerCase();
-          const desc = (ch.description || "").toLowerCase();
-          const genre = (ch.genre || "").toLowerCase();
-          const track = (ch.lastPlaying || "").toLowerCase();
-          return title.includes(state.searchQuery) ||
-                 desc.includes(state.searchQuery) ||
-                 genre.includes(state.searchQuery) ||
-                 track.includes(state.searchQuery);
-        });
-      }
-
-      if (filtered.length === 0) {
-        grid.classList.add("hidden");
-        empty.classList.remove("hidden");
-        emptyDesc.textContent = state.viewMode === "favorites" && state.favorites.length === 0
-          ? "You haven't starred any stations yet. Click the star icon on any channel card to build your favorites list."
-          : "No stations match your active filters or search query.";
-        return;
-      }
-
-      empty.classList.add("hidden");
-      grid.classList.remove("hidden");
-
-      grid.innerHTML = filtered.map(ch => {
-        const isFav = state.favorites.includes(ch.id);
-        const isCurrent = state.currentChannelId === ch.id;
-        const isPlayingThis = isCurrent && state.isPlaying;
-        const genres = (ch.genre || "").split("|").filter(Boolean);
-
-        return `
-          <article onclick="playChannel('${ch.id}')" class="group relative flex flex-col justify-between p-4 rounded-2xl border cursor-pointer transition-all duration-200 ${
-            isCurrent
-              ? "bg-surface-850 border-accent-500/60 shadow-lg shadow-accent-500/10"
-              : "bg-surface-900/90 hover:bg-surface-850/90 border-zinc-800/80 hover:border-zinc-700"
-          }">
-            <div>
-              <div class="flex items-start gap-3.5">
-                <div class="relative w-16 h-16 rounded-xl overflow-hidden bg-surface-800 border border-zinc-700/60 shrink-0">
-                  <img src="${escapeHtml(ch.largeimage || ch.image)}" alt="${escapeHtml(ch.title)}" loading="lazy" onerror="this.src='https://placehold.co/128x128/18181f/38bdf8?text=${encodeURIComponent(ch.id.toUpperCase())}'" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-                  <div class="absolute inset-0 bg-black/45 flex items-center justify-center transition-opacity ${
-                    isCurrent ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                  }">
-                    <div class="w-9 h-9 rounded-full bg-accent-500 text-surface-950 flex items-center justify-center shadow-md">
-                      ${isPlayingThis
-                        ? '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" /></svg>'
-                        : '<svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" /></svg>'
-                      }
-                    </div>
-                  </div>
-                </div>
-
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-start justify-between gap-2">
-                    <h2 class="text-sm font-semibold text-white truncate group-hover:text-accent-400 transition">${escapeHtml(ch.title)}</h2>
-                    <button onclick="toggleFavorite('${ch.id}', event)" title="${isFav ? 'Remove from Favorites' : 'Add to Favorites'}" class="p-1.5 -mt-1 -mr-1.5 rounded-lg hover:bg-surface-700/70 transition ${
-                      isFav ? "text-amber-400" : "text-zinc-500 hover:text-zinc-300"
-                    }">
-                      <svg class="w-4 h-4" fill="${isFav ? "currentColor" : "none"}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
-                      </svg>
-                    </button>
-                  </div>
-
-                  <div class="flex flex-wrap items-center gap-1 mt-1">
-                    ${genres.map(g => `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-800 text-zinc-400 border border-zinc-700/50">${escapeHtml(g.trim())}</span>`).join("")}
-                    <span class="text-[10px] font-mono text-zinc-500 ml-auto flex items-center gap-1">
-                      <span class="w-1.5 h-1.5 rounded-full ${isPlayingThis ? "bg-emerald-400" : "bg-zinc-600"}"></span>
-                      ${escapeHtml(ch.listeners || "0")}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <p class="text-xs text-zinc-400 line-clamp-2 mt-3 leading-relaxed">${escapeHtml(ch.description || "")}</p>
-            </div>
-
-            <div class="mt-3.5 pt-2.5 border-t border-zinc-800/80 flex items-center gap-2 text-[11px] text-zinc-400">
-              <svg class="w-3.5 h-3.5 text-accent-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-              </svg>
-              <span class="font-mono truncate ${isCurrent ? "text-accent-300" : "text-zinc-300"}">${escapeHtml(ch.lastPlaying || "Streaming Live")}</span>
-            </div>
-          </article>
-        `;
-      }).join("");
-    }
-
-    function showToast(message, type = "info") {
-      const container = document.getElementById("toast-container");
-      const toast = document.createElement("div");
-
-      const colors = {
-        info: "bg-surface-850 border-zinc-700 text-zinc-100",
-        success: "bg-surface-850 border-emerald-500/40 text-emerald-300",
-        warning: "bg-surface-850 border-amber-500/40 text-amber-300",
-        error: "bg-surface-850 border-rose-500/40 text-rose-300"
-      };
-
-      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 translate-x-4 opacity-0 ${colors[type] || colors.info}`;
-      toast.textContent = message;
-      container.appendChild(toast);
-
-      requestAnimationFrame(() => {
-        toast.classList.remove("translate-x-4", "opacity-0");
-      });
-
-      setTimeout(() => {
-        toast.classList.add("translate-x-4", "opacity-0");
-        setTimeout(() => toast.remove(), 300);
-      }, 3200);
-    }
-
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return "";
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register('/sw.js');
 
     loadSavedState();
-    fetchChannels(false);
-    setInterval(() => {
-      fetchChannels(true);
-    }, 30000);
+    applyTheme(stored(STORAGE_THEME_KEY) || "auto");
+    fetchChannels();
+    setInterval(fetchChannels, 30000);
   </script>
 </body>
 </html>

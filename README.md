@@ -9,13 +9,18 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 
 ## Features
 
+- A small radio in the middle of the page: tuning dial, previous/next, volume
+- Themes: Auto, Ivory, Graphite, Walnut, Teal
+- Installable (PWA); media keys and lock screen controls. Streams need a connection
 - All stations from the SomaFM channel list, with search and genre filters
 - Favorites, kept in the browser, with JSON export and import
 - 128k MP3 or 64k AAC streams
 
 ## Development
 
-The whole app is `public/index.html`; there is no build step.
+The app is `public/index.html`, with `sw.js`, the manifest, icons and the Barlow
+Semi Condensed font (SIL OFL, `public/fonts/OFL.txt`) beside it; there is no
+build step.
 
 ```sh
 npm install
