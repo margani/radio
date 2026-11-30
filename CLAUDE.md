@@ -13,3 +13,4 @@ step and no Worker code. Public repository: no account ids or private data.
 
 - 2026-11-30: SomaFM returns 403 to a `HeadlessChrome` user agent (API and
   streams). Set a normal user agent in Playwright before calling playback broken.
+  It also returns 403 to a `localhost` Referer: use http://127.0.0.1:8787.
