@@ -1,7 +1,8 @@
 # radio
 
-Static single-page SomaFM player. Everything is `public/index.html`; no build
-step and no Worker code. Public repository: no account ids or private data.
+Static single-page SomaFM player (PWA). The app is `public/index.html`; no build
+step and no Worker code. A new file the page needs offline goes in `SHELL` in
+`public/sw.js`. Public repository: no account ids or private data.
 
 - `npm test`, then look at the page at 1280 px and 390 px (`npm run dev`).
 - Deploy: push to `main`; Cloudflare Workers Builds runs `npm test` and
