@@ -9,7 +9,7 @@
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preload" href="/fonts/barlow-semi-condensed-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/comfortaa-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     // Before first paint, so a saved theme never flashes the default one.
     (function () {
@@ -20,10 +20,10 @@
     })();
   </script>
   <style>
-    @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-500-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
-    @font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
-    @font-face { font-family: Barlow; font-weight: 500; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-ext-500-normal.woff2) format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF; }
-    @font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/fonts/barlow-semi-condensed-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF; }
+    @font-face { font-family: Comfortaa; font-weight: 500; font-display: swap; src: url(/fonts/comfortaa-latin-500-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+    @font-face { font-family: Comfortaa; font-weight: 600; font-display: swap; src: url(/fonts/comfortaa-latin-600-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+    @font-face { font-family: Comfortaa; font-weight: 500; font-display: swap; src: url(/fonts/comfortaa-latin-ext-500-normal.woff2) format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF; }
+    @font-face { font-family: Comfortaa; font-weight: 600; font-display: swap; src: url(/fonts/comfortaa-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02FF, U+1E00-1EFF; }
 
     /* A theme is a cabinet (case, ink, trim), a lit dial window and a needle. */
     :root, [data-theme="ivory"] {
@@ -53,7 +53,7 @@
     body {
       min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
       padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-      font: 500 15px/1.3 Barlow, system-ui, sans-serif; color: var(--ink);
+      font: 500 14px/1.35 Comfortaa, system-ui, sans-serif; color: var(--ink);
       -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
     }
     ::selection { background: var(--key); color: var(--key-ink); }
@@ -80,11 +80,12 @@
     .now { display: flex; align-items: center; gap: 12px; }
     .art { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex: none; background: rgb(0 0 0 / .12); }
     .meta { min-width: 0; flex: 1; }
-    .station { display: block; font-size: 21px; font-weight: 600; line-height: 1.15; }
+    .station { display: block; font-size: 18px; font-weight: 600; line-height: 1.15; }
     .station, .track, .row b, .row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .track { color: var(--glass-ink-2); }
-    .eq { display: flex; align-items: flex-end; gap: 2px; height: 18px; flex: none; }
+    .track { font-size: 13px; color: var(--glass-ink-2); }
+    .eq { display: none; align-items: flex-end; gap: 2px; height: 18px; flex: none; }
     .eq i { width: 3px; height: 100%; background: currentColor; border-radius: 1px; transform-origin: bottom; transform: scaleY(.18); }
+    .playing .eq, .buffering .eq { display: flex; }
     .playing .eq i { animation: eq .8s ease-in-out infinite alternate; }
     .playing .eq i:nth-child(2) { animation-duration: .55s; }
     .playing .eq i:nth-child(3) { animation-duration: .95s; }
@@ -135,9 +136,9 @@
     .search { flex: 1; min-width: 0; cursor: text; }
     .search::placeholder { color: var(--ink-2); opacity: 1; }
     .tabs { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; flex: none; }
-    .tabs button { padding: 0 9px; border-radius: 6px; }
+    .tabs button { padding: 0 7px; font-size: 13px; border-radius: 6px; }
     .tabs button[aria-pressed="true"] { background: var(--key); color: var(--key-ink); }
-    select#genre-select { max-width: 104px; }
+    select#genre-select { max-width: 122px; padding: 0 4px; font-size: 13px; }
     .list { flex: 1; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
     .item { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
     .item:hover, .item.current { background: var(--case-2); }
@@ -145,13 +146,13 @@
     .row img { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; flex: none; background: var(--case-2); }
     .row span { min-width: 0; display: grid; }
     .row b { font-weight: 600; }
-    .row small { font-size: 13px; color: var(--ink-2); }
+    .row small { font-size: 12px; color: var(--ink-2); }
     .item.current b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--needle); }
     .mini { width: 32px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); flex: none; }
     .mini svg.i { width: 17px; height: 17px; }
     .mini.on { color: var(--ink); }
     .empty { color: var(--ink-2); text-align: center; padding: 32px 16px; }
-    .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+    .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
     .foot a { color: inherit; text-underline-offset: 3px; }
     .foot button { text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
 
@@ -167,6 +168,7 @@
       .btn.play { width: 44px; height: 44px; }
       .filters { flex-wrap: wrap; }
       .search { flex-basis: 100%; }
+      .foot { flex-wrap: wrap; justify-content: center; }
     }
     @media (prefers-reduced-motion: reduce) { .eq i { animation: none !important; } .playing .eq i { transform: scaleY(.7); } }
   </style>
@@ -501,6 +503,7 @@
       if ($("art").getAttribute("src") !== art) $("art").src = art;
     }
 
+    let turning = false;
     function renderPlayer() {
       const channel = channelById(state.current);
       const playing = !audio.paused;
@@ -513,13 +516,17 @@
       const isFav = !!channel && state.favorites.includes(channel.id);
       $("fav").setAttribute("aria-pressed", isFav);
       if (!channel) {
+        if (turning) return;
         $("dial").value = 0;
         $("track").textContent = "Press play, or turn the dial";
         return;
       }
-      showStation(channel);
-      $("dial").value = ids.indexOf(channel.id);
-      $("dial").setAttribute("aria-valuetext", channel.title);
+      // The 30 s refresh must not pull the needle out of a hand that is turning it.
+      if (!turning) {
+        showStation(channel);
+        $("dial").value = ids.indexOf(channel.id);
+        $("dial").setAttribute("aria-valuetext", channel.title);
+      }
       document.title = `${playing ? "▶ " : ""}${channel.title} · SomaFM Radio`;
       updateMediaSession(channel);
     }
@@ -687,8 +694,10 @@
     $("list-btn").onclick = () => togglePanel("stations");
     $("theme-btn").onclick = () => togglePanel("themes");
     // While the needle moves only the name changes; the stream starts on release.
-    $("dial").oninput = (e) => { const c = channelById(dialIds()[e.target.value]); if (c) showStation(c); };
-    $("dial").onchange = (e) => { const id = dialIds()[e.target.value]; if (id) tune(id); };
+    $("dial").oninput = (e) => { turning = true; const c = channelById(dialIds()[e.target.value]); if (c) showStation(c); };
+    $("dial").onchange = (e) => { turning = false; const id = dialIds()[e.target.value]; if (id) tune(id); };
+    // No change event fires when the needle is let go where it started.
+    for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
     $("mute").onclick = () => { state.muted = !state.muted; applyVolume(); savePrefs(); };
     $("volume").oninput = (e) => { state.volume = Number(e.target.value); state.muted = false; applyVolume(); savePrefs(); };
     $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };

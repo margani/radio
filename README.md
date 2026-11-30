@@ -18,8 +18,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 
 ## Development
 
-The app is `public/index.html`, with `sw.js`, the manifest, icons and the Barlow
-Semi Condensed font (SIL OFL, `public/fonts/OFL.txt`) beside it; there is no
+The app is `public/index.html`, with `sw.js`, the manifest, icons and the
+Comfortaa font (SIL OFL, `public/fonts/OFL.txt`) beside it; there is no
 build step.
 
 ```sh

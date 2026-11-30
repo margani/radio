@@ -6,8 +6,8 @@ const SHELL = [
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/icon-192.png',
-  '/fonts/barlow-semi-condensed-latin-500-normal.woff2',
-  '/fonts/barlow-semi-condensed-latin-600-normal.woff2',
+  '/fonts/comfortaa-latin-500-normal.woff2',
+  '/fonts/comfortaa-latin-600-normal.woff2',
 ];
 
 self.addEventListener('install', (event) => {
@@ -35,6 +35,10 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(async () => (await caches.match(request)) ?? Response.error()),
+      .catch(async () =>
+        (await caches.match(request, { ignoreSearch: true }))
+        // Any page address opens the player, not only the exact one that was cached.
+        ?? (request.mode === 'navigate' ? await caches.match('/') : undefined)
+        ?? Response.error()),
   );
 });
