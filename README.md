@@ -10,7 +10,7 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 ## Features
 
 - A small radio in the middle of the page: tuning dial, previous/next, volume
-- Themes: Auto, Ivory, Graphite, Walnut, Teal
+- Themes: Auto, Ivory, Graphite, Walnut, Teal, and Vintage with analog tuning and volume knobs
 - Installable (PWA); media keys and lock screen controls. Streams need a connection
 - All stations from the SomaFM channel list, with search and genre filters
 - Favorites, kept in the browser

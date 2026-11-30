@@ -47,6 +47,12 @@
       --glass: #f2f0e2; --glass-ink: #12312f; --glass-ink-2: #46625e; --needle: #d2461f; --key: #f2f0e2; --key-ink: #144643;
     }
 
+    [data-theme="vintage"] {
+      color-scheme: dark;
+      --room: #cdbb9b; --case: #5c2320; --case-2: #481a18; --ink: #fbeedb; --ink-2: #e0c4a8; --line: #8c4a3c;
+      --glass: #f3dc9c; --glass-ink: #33200a; --glass-ink-2: #664d1d; --needle: #a11d12; --key: #d9b36a; --key-ink: #2a1604;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     html { background: var(--room); }
@@ -103,6 +109,23 @@
     .dial::-webkit-slider-thumb { appearance: none; width: 3px; height: 28px; border-radius: 2px; background: var(--needle); }
     .dial::-moz-range-thumb { width: 3px; height: 28px; border: 0; border-radius: 2px; background: var(--needle); }
 
+    /* Vintage only: a knob on each side of the speaker cloth. */
+    .knobs { display: none; align-items: center; gap: 10px; margin-top: 10px; }
+    [data-theme="vintage"] .knobs { display: flex; }
+    [data-theme="vintage"] .volume input { display: none; }
+    [data-theme="vintage"] .volume select { margin-left: auto; }
+    .grille { flex: 1; align-self: stretch; min-width: 0; margin: 4px 0; border-radius: 10px; border: 2px solid var(--key);
+      background: repeating-linear-gradient(90deg, rgb(0 0 0 / .45) 0 3px, transparent 3px 8px), repeating-linear-gradient(0deg, #b99763 0 2px, #a5824f 2px 4px); }
+    .knob-wrap { display: grid; justify-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); }
+    .knob { width: 72px; height: 72px; border-radius: 50%; position: relative; cursor: grab; touch-action: none; user-select: none;
+      background: repeating-conic-gradient(#e6c47e 0 4deg, #9a7536 4deg 8deg); box-shadow: 0 6px 10px -4px rgb(0 0 0 / .65); }
+    .knob:active { cursor: grabbing; }
+    .knob i { position: absolute; inset: 7px; border-radius: 50%; rotate: var(--turn, 0deg);
+      background: radial-gradient(circle at 38% 32%, #6a4a36, #241309 70%); }
+    .knob i::after { content: ""; position: absolute; left: calc(50% - 2px); top: 5px; width: 4px; height: 16px; border-radius: 2px; background: #fbeedb; }
+    [data-theme="vintage"] .radio { border-width: 2px; border-color: var(--key); }
+    [data-theme="vintage"] .stations { height: min(380px, calc(100dvh - 385px)); }
+
     .controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
     .group { display: flex; align-items: center; gap: 6px; }
     .btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: var(--case-2); }
@@ -126,7 +149,7 @@
     .offline { color: var(--ink-2); font-size: 13px; margin-top: 6px; text-align: center; }
 
     .panel { background: var(--case); border: 1px solid var(--line); border-radius: 18px; padding: 10px; box-shadow: 0 18px 36px -22px rgb(0 0 0 / .5); }
-    .themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
     .themes button { display: grid; justify-items: center; gap: 5px; padding: 6px 0; border-radius: 10px; font-size: 13px; }
     .themes button span { width: 30px; height: 20px; border-radius: 6px; border: 1px solid rgb(128 128 128 / .6); }
     .themes button[aria-pressed="true"] { background: var(--case-2); box-shadow: inset 0 0 0 1px var(--ink-2); }
@@ -148,6 +171,7 @@
     .row b { font-weight: 600; }
     .row small { font-size: 12px; color: var(--ink-2); }
     .item.current b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--needle); }
+    [data-theme="vintage"] .item.current b::after { background: var(--key); }
     .mini { width: 32px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); flex: none; }
     .mini svg.i { width: 17px; height: 17px; }
     .mini.on { color: var(--ink); }
@@ -174,11 +198,12 @@
       transition: opacity .2s ease-out;
     }
     .toast:empty { opacity: 0; }
-    @media (max-height: 640px) { .stations { height: auto; } .list { flex: none; height: 168px; } }
+    @media (max-height: 640px) { .stations, [data-theme="vintage"] .stations { height: auto; } .list { flex: none; height: 168px; } }
     @media (max-width: 359px) {
       .group { gap: 3px; }
       .btn { width: 36px; height: 36px; }
       .btn.play { width: 44px; height: 44px; }
+      .knob { width: 64px; height: 64px; }
       .filters { flex-wrap: wrap; }
       .search { flex-basis: 100%; }
       .foot { flex-wrap: wrap; justify-content: center; }
@@ -218,6 +243,18 @@
         <input class="dial" id="dial" type="range" min="0" max="0" step="1" value="0" aria-label="Tune station">
       </div>
 
+      <div class="knobs">
+        <div class="knob-wrap">
+          <div class="knob" id="knob-vol" role="slider" tabindex="0" aria-label="Volume knob" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+          <span aria-hidden="true">Volume</span>
+        </div>
+        <div class="grille" aria-hidden="true"></div>
+        <div class="knob-wrap">
+          <div class="knob" id="knob-tune" role="slider" tabindex="0" aria-label="Tuning knob" aria-valuemin="0"><i></i></div>
+          <span aria-hidden="true">Tuning</span>
+        </div>
+      </div>
+
       <div class="controls">
         <div class="group">
           <button class="btn" id="prev" aria-label="Previous station"><svg class="i"><use href="#i-prev"/></svg></button>
@@ -253,6 +290,7 @@
       <button data-theme-choice="graphite"><span style="background:#24272b"></span>Graphite</button>
       <button data-theme-choice="walnut"><span style="background:#5a3620"></span>Walnut</button>
       <button data-theme-choice="teal"><span style="background:#1f6f6b"></span>Teal</button>
+      <button data-theme-choice="vintage"><span style="background:linear-gradient(90deg,#5c2320 60%,#d9b36a 60%)"></span>Vintage</button>
     </section>
 
     <section class="panel stations" id="stations" aria-label="Stations" hidden>
@@ -796,6 +834,7 @@
         $("dial").value = ids.indexOf(channel.id);
         $("dial").setAttribute("aria-valuetext", channel.title);
       }
+      syncKnobs();
       document.title = `${playing ? "▶ " : ""}${channel.title} · SomaFM Radio`;
       updateMediaSession(channel);
     }
@@ -925,11 +964,119 @@
       event.target.value = "";
     }
 
+    function angleDelta(from, to) {
+      return ((to - from + 540) % 360) - 180;
+    }
+
+    const VOLUME_SWEEP = 270;
+    const STATION_STEP = 14;
+
+    function syncKnobs() {
+      const volume = state.muted ? 0 : state.volume;
+      const knob = $("knob-vol");
+      knob.style.setProperty("--turn", `${volume * VOLUME_SWEEP - VOLUME_SWEEP / 2}deg`);
+      knob.setAttribute("aria-valuenow", Math.round(volume * 100));
+      knob.setAttribute("aria-valuetext", `${Math.round(volume * 100)}%`);
+      const index = Number($("dial").value);
+      const tuner = $("knob-tune");
+      tuner.style.setProperty("--turn", `${index * STATION_STEP}deg`);
+      tuner.setAttribute("aria-valuemax", $("dial").max);
+      tuner.setAttribute("aria-valuenow", index);
+      tuner.setAttribute("aria-valuetext", channelById(dialIds()[index])?.title || "");
+    }
+
+    function setVolume(value) {
+      state.volume = Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
+      state.muted = false;
+      $("volume").value = state.volume;
+      applyVolume();
+      savePrefs();
+      stopStatic();
+    }
+
+    // Shared by the needle and the tuning knob: show the station under it, play it on release.
+    function previewTune(index) {
+      turning = true;
+      $("dial").value = index;
+      startStatic();
+      const channel = channelById(dialIds()[$("dial").value]);
+      if (channel) showStation(channel);
+      syncKnobs();
+    }
+
+    function commitTune() {
+      clearTimeout(commitTimer);
+      if (!turning) return;
+      turning = false;
+      const id = dialIds()[$("dial").value];
+      if (id) { stopStaticIn(2500); tune(id); }
+    }
+
+    let commitTimer;
+    // A knob reports how far it was turned, in degrees; onTurn gets that and onRelease ends it.
+    function makeKnob(knob, onTurn, onRelease, onKey) {
+      let last = null;
+      const angle = (e) => {
+        const box = knob.getBoundingClientRect();
+        return Math.atan2(e.clientX - box.x - box.width / 2, box.y + box.height / 2 - e.clientY) * 180 / Math.PI;
+      };
+      knob.onpointerdown = (e) => { e.preventDefault(); knob.focus(); knob.setPointerCapture(e.pointerId); last = angle(e); };
+      knob.onpointermove = (e) => {
+        if (last === null) return;
+        const now = angle(e);
+        onTurn(angleDelta(last, now));
+        last = now;
+      };
+      knob.onpointerup = knob.onpointercancel = () => { if (last !== null) { last = null; onRelease(); } };
+      knob.addEventListener("wheel", (e) => { e.preventDefault(); onKey(e.deltaY < 0 || e.deltaX > 0 ? "ArrowUp" : "ArrowDown"); }, { passive: false });
+      knob.onkeydown = (e) => {
+        if (!/^(Arrow(Up|Down|Left|Right)|Page(Up|Down)|Home|End)$/.test(e.key)) return;
+        e.preventDefault();
+        onKey(e.key);
+      };
+    }
+
+    function keyStep(key, value, min, max, small, big) {
+      if (key === "Home") return min;
+      if (key === "End") return max;
+      const size = key.startsWith("Page") ? big : small;
+      const sign = key === "ArrowUp" || key === "ArrowRight" || key === "PageUp" ? 1 : -1;
+      return Math.min(max, Math.max(min, value + sign * size));
+    }
+
+    function setupKnobs() {
+      let volume = null;
+      makeKnob($("knob-vol"),
+        (degrees) => { volume = Math.min(1, Math.max(0, (volume ?? (state.muted ? 0 : state.volume)) + degrees / VOLUME_SWEEP)); setVolume(volume); },
+        () => { volume = null; },
+        (key) => setVolume(keyStep(key, state.muted ? 0 : state.volume, 0, 1, 0.05, 0.2)));
+      let turned = 0;
+      const moveTo = (index) => {
+        const to = Math.min(Number($("dial").max), Math.max(0, index));
+        if (to !== Number($("dial").value)) previewTune(to);
+      };
+      makeKnob($("knob-tune"),
+        (degrees) => {
+          turned += degrees;
+          const steps = Math.trunc(turned / STATION_STEP);
+          if (!steps) return;
+          turned -= steps * STATION_STEP;
+          moveTo(Number($("dial").value) + steps);
+        },
+        () => { turned = 0; commitTune(); },
+        (key) => {
+          moveTo(keyStep(key, Number($("dial").value), 0, Number($("dial").max), 1, 5));
+          clearTimeout(commitTimer);
+          commitTimer = setTimeout(commitTune, 600);
+        });
+    }
+
     function applyVolume() {
       audio.volume = state.muted ? 0 : state.volume;
       const silent = state.muted || state.volume === 0;
       $("mute-icon").setAttribute("href", silent ? "#i-mute" : "#i-vol");
       $("mute").setAttribute("aria-pressed", state.muted);
+      syncKnobs();
     }
 
     function applyTheme(choice) {
@@ -974,12 +1121,13 @@
     $("list-btn").onclick = () => togglePanel("stations");
     $("theme-btn").onclick = () => togglePanel("themes");
     // While the needle moves only the name changes; the stream starts on release.
-    $("dial").oninput = (e) => { turning = true; startStatic(); const c = channelById(dialIds()[e.target.value]); if (c) showStation(c); };
-    $("dial").onchange = (e) => { turning = false; const id = dialIds()[e.target.value]; if (id) { stopStaticIn(2500); tune(id); } };
+    $("dial").oninput = (e) => { previewTune(e.target.value); };
+    $("dial").onchange = commitTune;
     // No change event fires when the needle is let go where it started.
     for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
     $("mute").onclick = () => { state.muted = !state.muted; applyVolume(); savePrefs(); stopStatic(); };
-    $("volume").oninput = (e) => { state.volume = Number(e.target.value); state.muted = false; applyVolume(); savePrefs(); stopStatic(); };
+    $("volume").oninput = (e) => setVolume(Number(e.target.value));
+    setupKnobs();
     $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };
     $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
     $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };
@@ -1017,7 +1165,7 @@
     };
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(stored(STORAGE_THEME_KEY) || "auto"));
     document.addEventListener("keydown", (e) => {
-      if (e.code === "Space" && !e.target.closest("button, input, select, a")) { e.preventDefault(); togglePlay(); }
+      if (e.code === "Space" && !e.target.closest("button, input, select, a, [role=slider]")) { e.preventDefault(); togglePlay(); }
       if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
       else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
     });

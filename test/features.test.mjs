@@ -68,3 +68,11 @@ test('tuning static follows volume and mute and stays quieter than the music', (
   assert.ok(staticLevel(1, false) > 0 && staticLevel(1, false) <= 0.25);
   assert.ok(staticLevel(0.5, false) < staticLevel(1, false));
 });
+
+// Crossing the bottom of a knob jumps from 180 to -180; without this it spins a full turn back.
+test('turning a knob takes the short way round', () => {
+  const { angleDelta } = load('angleDelta');
+  assert.equal(angleDelta(10, 30), 20);
+  assert.equal(angleDelta(170, -170), 20);
+  assert.equal(angleDelta(-170, 170), -20);
+});
