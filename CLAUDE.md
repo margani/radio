@@ -1,0 +1,15 @@
+# radio
+
+Static single-page SomaFM player. Everything is `public/index.html`; no build
+step and no Worker code. Public repository: no account ids or private data.
+
+- `npm test`, then look at the page at 1280 px and 390 px (`npm run dev`).
+- Deploy: push to `main`; Cloudflare Workers Builds runs `npm test` and
+  `npx wrangler deploy`. Never deploy by hand. No GitHub Actions.
+- Address: https://radio.whosane.dev (public, no Access).
+- Issue, branch, PR for every change.
+
+## Lessons
+
+- 2026-11-30: SomaFM returns 403 to a `HeadlessChrome` user agent (API and
+  streams). Set a normal user agent in Playwright before calling playback broken.

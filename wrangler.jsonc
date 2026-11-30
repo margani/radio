@@ -1,0 +1,9 @@
+// Static page only: no Worker code, just the assets in public/.
+{
+  "name": "radio",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "radio.whosane.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
