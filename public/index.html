@@ -156,6 +156,9 @@
     .foot a { color: inherit; text-underline-offset: 3px; }
     .foot button { text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
 
+    .update { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; font-size: 13px; }
+    .update[hidden] { display: none; }
+    .update button { flex: none; height: 32px; padding: 0 14px; border-radius: 8px; background: var(--key); color: var(--key-ink); }
     .adds { display: flex; gap: 6px; }
     .adds button, .add-form button { flex: 1; height: 32px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; }
     .adds button:hover, .add-form button:hover { background: var(--case-2); }
@@ -238,6 +241,11 @@
       </div>
       <p class="offline" id="offline" hidden>SomaFM list unreachable. Showing a saved list.</p>
     </section>
+
+    <div class="panel update" id="update" role="status" hidden>
+      <span id="update-text">New version available</span>
+      <button id="reload">Reload</button>
+    </div>
 
     <section class="panel themes" id="themes" aria-label="Theme" hidden>
       <button data-theme-choice="auto"><span style="background:linear-gradient(90deg,#f3eee1 50%,#24272b 50%)"></span>Auto</button>
@@ -576,6 +584,7 @@
       state.track = state.order[0];
       state.failed = 0;
       rebuildChannels();
+      if (!$("update").hidden) showUpdate();
       tune(FILES_ID);
       old.forEach((f) => URL.revokeObjectURL(f.url));
       $("list").scrollTop = 0;
@@ -1031,6 +1040,29 @@
       navigator.mediaSession.setActionHandler("previoustrack", () => skip(-1));
       navigator.mediaSession.setActionHandler("nexttrack", () => skip(1));
     }
+    // A deploy changes nothing in an open page, so compare the page the server has now with
+    // the one it had when this one loaded. Never reload by itself: that stops the music.
+    let loadedPage = null;
+    async function checkVersion() {
+      try {
+        const response = await fetch("/", { cache: "no-cache" });
+        if (!response.ok) return;
+        const page = await response.text();
+        loadedPage ??= page;
+        if (page !== loadedPage) showUpdate();
+      } catch (e) {}
+    }
+
+    function showUpdate() {
+      $("update-text").textContent = state.files.length ? "New version. Reloading forgets your files." : "New version available";
+      $("update").hidden = false;
+    }
+
+    $("reload").onclick = () => location.reload();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) checkVersion(); });
+    checkVersion();
+    setInterval(checkVersion, 10 * 60 * 1000);
+
     if ("serviceWorker" in navigator) navigator.serviceWorker.register('/sw.js');
 
     loadSavedState();
