@@ -458,6 +458,7 @@
       let url;
       try { url = new URL(String(address).trim()); } catch (e) { return "That is not a stream address."; }
       if (url.protocol !== "https:") return "Only https:// addresses play here.";
+      if (url.href.length > 2000) return "That address is too long.";
       if (url.username || url.password) return "Addresses with a password are not accepted.";
       if (/\.(pls|m3u)$/i.test(url.pathname)) return "Playlist files do not play. Use the stream address inside it.";
       return "";
@@ -522,8 +523,14 @@
       saveStations();
       rebuildChannels();
       showForm(false);
+      // The new station must be in sight, whatever the list was filtered to.
+      $("search").value = state.query = "";
+      $("genre-select").value = state.genre = "all";
+      $("tab-all").click();
       renderList();
       renderPlayer();
+      const row = state.custom.find((s) => s.url === new URL(url.trim()).href);
+      $("list").querySelector(`[data-act="play"][data-id="${row.id}"]`)?.focus({ preventScroll: true });
       toast(added ? `Added ${title.trim()}` : "That address is already in your stations");
       $("list").scrollTop = 0;
     }
@@ -547,6 +554,7 @@
       rebuildChannels();
       renderList();
       renderPlayer();
+      $("add-btn").focus({ preventScroll: true });
       toast(`Removed ${station.title}`);
     }
 
@@ -597,6 +605,7 @@
 
     let noise = null;
     let noiseTimer;
+    let restTimer;
     function startStatic() {
       const level = staticLevel(state.volume, state.muted);
       const Context = window.AudioContext || window.webkitAudioContext;
@@ -620,6 +629,7 @@
         filter.connect(gain).connect(context.destination);
         noise = { context, buffer, filter, gain, source: null };
       }
+      clearTimeout(restTimer);
       noise.context.resume();
       if (!noise.source) {
         noise.source = noise.context.createBufferSource();
@@ -648,6 +658,8 @@
       noise.gain.gain.setTargetAtTime(0, noise.context.currentTime, 0.08);
       noise.source.stop(end);
       noise.source = null;
+      // A running context keeps a phone's audio output open.
+      restTimer = setTimeout(() => noise.context.suspend(), 500);
     }
 
     async function fetchChannels() {
@@ -697,16 +709,19 @@
       return "Could not start the stream. Try the other quality.";
     }
 
+    let attempts = 0;
     function startStream() {
+      const attempt = ++attempts;
       const source = sourceOf(state.current);
       setBuffering(true);
       // A file resumes where it stopped; a live stream reconnects.
       if (state.current !== FILES_ID || audio.src !== source || audio.ended) audio.src = source;
       audio.play().catch((err) => {
-        // A newer station replaced this one before it started.
-        if (err.name === "AbortError") return;
+        // A newer station or file replaced this one before it started.
+        if (err.name === "AbortError" || attempt !== attempts) return;
         setBuffering(false);
-        toast(failureMessage());
+        // iOS may refuse to start by itself after the file picker closes.
+        toast(err.name === "NotAllowedError" ? "Press play to start" : failureMessage());
       });
     }
 
@@ -723,7 +738,7 @@
     function togglePlay() {
       if (!audio.paused) return audio.pause();
       if (channelById(state.current)) return startStream();
-      const first = state.favorites.find(channelById) || (state.channels[0] && state.channels[0].id);
+      const first = state.favorites.find(channelById) || (state.soma[0] || state.channels[0])?.id;
       if (first) tune(first);
     }
 
@@ -888,7 +903,8 @@
         const known = new Set(state.channels.map((c) => c.id));
         const wanted = list.filter((id) => typeof id === "string").map((id) => ids.get(id) ?? id)
           // Before the SomaFM list has arrived there is nothing to check its ids against.
-          .filter((id) => id !== FILES_ID && (!state.soma.length || known.has(id)));
+          // An own station that was refused must not stay behind as a favorite.
+          .filter((id) => id !== FILES_ID && (known.has(id) || (!state.soma.length && !id.startsWith("custom-"))));
         state.favorites = [...new Set([...state.favorites, ...wanted])];
         saveFavorites();
         renderList();
@@ -954,7 +970,7 @@
     // No change event fires when the needle is let go where it started.
     for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
     $("mute").onclick = () => { state.muted = !state.muted; applyVolume(); savePrefs(); stopStatic(); };
-    $("volume").oninput = (e) => { state.volume = Number(e.target.value); state.muted = false; applyVolume(); savePrefs(); };
+    $("volume").oninput = (e) => { state.volume = Number(e.target.value); state.muted = false; applyVolume(); savePrefs(); stopStatic(); };
     $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };
     $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
     $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };
@@ -964,7 +980,7 @@
     $("import").onclick = () => $("import-file").click();
     $("import-file").onchange = importFavorites;
     $("add-btn").onclick = () => showForm(true);
-    $("add-cancel").onclick = () => showForm(false);
+    $("add-cancel").onclick = () => { showForm(false); $("add-btn").focus(); };
     $("add-form").onsubmit = addStation;
     $("files-btn").onclick = () => $("files-input").click();
     $("files-input").onchange = pickFiles;
@@ -993,7 +1009,8 @@
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(stored(STORAGE_THEME_KEY) || "auto"));
     document.addEventListener("keydown", (e) => {
       if (e.code === "Space" && !e.target.closest("button, input, select, a")) { e.preventDefault(); togglePlay(); }
-      if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
+      if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
+      else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
     });
 
     audio.addEventListener("playing", () => { setBuffering(false); state.failed = 0; if (!turning) stopStatic(); renderPlayer(); });

@@ -28,6 +28,7 @@ test('only a named https stream is accepted as a station', () => {
   assert.match(stationProblem('Mine', 'http://example.com/live'), /https/);
   assert.match(stationProblem('Mine', 'javascript:alert(1)'), /https/);
   assert.match(stationProblem('Mine', 'example'), /address/);
+  assert.match(stationProblem('Mine', `https://example.com/${'a'.repeat(2000)}`), /long/);
   assert.match(stationProblem('Mine', 'https://user:pw@example.com/live'), /password/);
   assert.match(stationProblem('Mine', 'https://example.com/list.PLS'), /Playlist/);
   assert.match(stationProblem('Mine', 'https://example.com/list.m3u?x=1'), /Playlist/);
