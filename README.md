@@ -10,6 +10,7 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 ## Features
 
 - A small radio in the middle of the page: tuning dial, previous/next, volume
+- In full screen, and on screens 1600 px or wider (a TV), the radio grows to fill them
 - Themes: Auto, Ivory, Graphite, Walnut, Teal, and Vintage with analog tuning and volume knobs
 - Installable (PWA); media keys and lock screen controls. Streams need a connection
 - All stations from the SomaFM channel list, with search and genre filters
@@ -18,8 +19,14 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
   playlist), kept in the browser
 - Your own audio files as a station, in order or shuffled. Nothing is uploaded;
   pick them again after a reload
-- JSON export and import of favorites and your own stations
+- Export and import as an M3U playlist: your own stations with cover
+  (`tvg-logo`) and category (`group-title`), and your favorites. Entries marked
+  `radio=false` (TV) are not imported. Older JSON backups still import
+- `.m3u8` (HLS) stations play where the browser can play HLS itself (checked in
+  Chrome)
 - Radio static while you turn the dial
+- Mouse wheel over the display changes the station, over the volume control or a
+  knob changes that
 - Keyboard shortcuts (below)
 - A "New version" bar with a Reload button after a deploy
 - 128k MP3 or 64k AAC streams
