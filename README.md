@@ -19,7 +19,11 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
   playlist), kept in the browser
 - Your own audio files as a station, in order or shuffled. Nothing is uploaded;
   pick them again after a reload
-- JSON export and import of favorites and your own stations
+- Export and import as an M3U playlist: your own stations with cover
+  (`tvg-logo`) and category (`group-title`), and your favorites. Entries marked
+  `radio=false` (TV) are not imported. Older JSON backups still import
+- `.m3u8` (HLS) stations play where the browser can play HLS itself (checked in
+  Chrome)
 - Radio static while you turn the dial
 - Mouse wheel over the display changes the station, over the volume control or a
   knob changes that

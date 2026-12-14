@@ -89,6 +89,7 @@
     .station { display: block; font-size: 18px; font-weight: 600; line-height: 1.15; }
     .station, .track, .row b, .row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .track { font-size: 13px; color: var(--glass-ink-2); }
+    .station, .track, .row b, .row small { unicode-bidi: plaintext; text-align: left; }
     .eq { display: none; align-items: flex-end; gap: 2px; height: 18px; flex: none; }
     .eq i { width: 3px; height: 100%; background: currentColor; border-radius: 1px; transform-origin: bottom; transform: scaleY(.18); }
     .playing .eq, .buffering .eq { display: flex; }
@@ -173,7 +174,7 @@
     .row span { min-width: 0; display: grid; }
     .row b { font-weight: 600; }
     .row small { font-size: 12px; color: var(--ink-2); }
-    .item.current b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--needle); }
+    .item.current b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 7px; border-radius: 50%; background: var(--needle); }
     [data-theme="vintage"] .item.current b::after { background: var(--key); }
     .mini { width: 32px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); flex: none; }
     .mini svg.i { width: 17px; height: 17px; }
@@ -324,7 +325,7 @@
       <div class="foot">
         <a href="https://somafm.com/support/" target="_blank" rel="noopener">Support SomaFM</a>
         <span>Backup: <button id="export">Export</button><button id="import">Import</button></span>
-        <input id="import-file" type="file" accept=".json,application/json" hidden>
+        <input id="import-file" type="file" accept=".m3u,.m3u8,.json,audio/x-mpegurl,audio/mpegurl,application/vnd.apple.mpegurl,application/json" hidden>
       </div>
     </section>
   </main>
@@ -517,11 +518,18 @@
       return "";
     }
 
-    // Names and addresses come from a form or a file, so only these three fields survive.
+    // Names and addresses come from a form or a file, so only these fields survive.
     function cleanStation(raw) {
       if (!raw || stationProblem(raw.title, raw.url)) return null;
       const id = /^custom-[a-z0-9]{1,20}$/.test(raw.id) ? raw.id : "custom-" + Math.random().toString(36).slice(2, 10);
-      return { id, title: raw.title.trim().slice(0, 60), url: new URL(String(raw.url).trim()).href };
+      const station = { id, title: raw.title.trim().slice(0, 60), url: new URL(String(raw.url).trim()).href };
+      try {
+        const logo = new URL(raw.logo);
+        if (logo.protocol === "https:" && logo.href.length <= 2000 && !logo.username && !logo.password) station.logo = logo.href;
+      } catch (e) {}
+      const group = typeof raw.group === "string" ? raw.group.trim().slice(0, 60) : "";
+      if (group) station.group = group;
+      return station;
     }
 
     // ids says where each incoming id ended up, so imported favorites can follow.
@@ -536,10 +544,48 @@
           if (stations.some((s) => s.id === station.id)) station.id = cleanStation({ ...station, id: "" }).id;
           stations.push(station);
           kept = station;
+        } else {
+          // The same address again may bring the cover or category the saved one lacks.
+          kept = stations[stations.indexOf(kept)] = { ...kept };
+          for (const key of ["logo", "group"]) if (!kept[key] && station[key]) kept[key] = station[key];
         }
         if (typeof raw.id === "string") ids.set(raw.id, kept.id);
       }
       return { stations, ids };
+    }
+
+    // The IPTV flavour of M3U: tvg-logo is the cover, group-title the category.
+    // M3U has no favorites, so ours travel in a comment that other players skip.
+    function parseM3U(text) {
+      const stations = [];
+      let favorites = [];
+      // A stream's own segment list uses #EXTINF too, and its lines are not stations.
+      if (/^#EXT-X-/m.test(text)) return { stations, favorites };
+      let entry = null;
+      for (const line of text.replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.trim())) {
+        const info = /^#EXTINF:((?:"[^"]*"|[^,"])*),(.*)$/i.exec(line);
+        if (info) {
+          const attrs = {};
+          for (const [, key, quoted, bare] of info[1].matchAll(/([\w-]+)=(?:"([^"]*)"|(\S+))/g)) attrs[key.toLowerCase()] = quoted ?? bare;
+          // radio=false marks a TV channel.
+          entry = attrs.radio?.toLowerCase() === "false" ? null
+            : { id: attrs["tvg-id"], title: info[2], logo: attrs["tvg-logo"], group: attrs["group-title"] };
+        } else if (line.startsWith("#RADIO-FAVORITES:")) {
+          favorites = line.slice(17).split(",").map((id) => id.trim()).filter(Boolean);
+        } else if (line && !line.startsWith("#")) {
+          if (entry) stations.push({ ...entry, url: line });
+          entry = null;
+        }
+      }
+      return { stations, favorites };
+    }
+
+    function writeM3U(stations, favorites) {
+      const flat = (value) => String(value).replace(/[\r\n]+/g, " ");
+      const attr = (name, value) => value ? ` ${name}="${flat(value).replace(/"/g, "'")}"` : "";
+      const entries = stations.map((s) =>
+        `#EXTINF:-1${attr("tvg-id", s.id)}${attr("group-title", s.group)}${attr("tvg-logo", s.logo)} radio="true",${flat(s.title)}\n${s.url}`);
+      return ["#EXTM3U", `#RADIO-FAVORITES:${favorites.join(",")}`, ...entries, ""].join("\n");
     }
 
     function playOrder(count, shuffle, random = Math.random) {
@@ -552,12 +598,13 @@
     }
 
     function rebuildChannels() {
-      const own = state.custom.map((s) => ({ ...s, own: true, description: "Your station", image: NO_ART }));
+      const own = state.custom.map((s) => ({ ...s, own: true, description: s.group || "Your station", genre: s.group, image: s.logo || NO_ART }));
       const file = state.files[state.track];
       const files = file
         ? [{ id: FILES_ID, title: "My files", lastPlaying: file.name, description: `${state.files.length} files`, image: NO_ART }]
         : [];
       state.channels = [...files, ...own, ...state.soma];
+      renderGenres();
     }
 
     const saveStations = () => store(STORAGE_CUSTOM_KEY, JSON.stringify(state.custom));
@@ -731,7 +778,6 @@
         }
       }
       rebuildChannels();
-      renderGenres();
       renderList();
       renderPlayer();
     }
@@ -759,7 +805,10 @@
 
     function failureMessage() {
       if (state.current === FILES_ID) return "This file cannot be played";
-      if (channelById(state.current)?.own) return "This station did not play. Check its address.";
+      if (channelById(state.current)?.own) {
+        const hls = /\.m3u8(\?|$)/i.test(channelById(state.current).url) && !audio.canPlayType("application/vnd.apple.mpegurl");
+        return hls ? "This browser cannot play .m3u8 stations" : "This station did not play. Check its address.";
+      }
       return "Could not start the stream. Try the other quality.";
     }
 
@@ -863,6 +912,8 @@
       const genres = new Set(state.channels.flatMap((c) => (c.genre || "").toLowerCase().split("|").map((g) => g.trim()).filter(Boolean)));
       $("genre-select").innerHTML = `<option value="all">All genres</option>` +
         [...genres].sort().map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g[0].toUpperCase() + g.slice(1))}</option>`).join("");
+      // The last station of a category may just have been removed.
+      if (!genres.has(state.genre)) state.genre = "all";
       $("genre-select").value = state.genre;
     }
 
@@ -935,29 +986,42 @@
     }
 
     function exportFavorites() {
-      const payload = { app: "SomaFM Web Client", exportedAt: new Date().toISOString(), favorites: state.favorites, stations: state.custom };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+      const url = URL.createObjectURL(new Blob([writeM3U(state.custom, state.favorites)], { type: "audio/x-mpegurl" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `somafm-favorites-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `radio-${new Date().toISOString().slice(0, 10)}.m3u`;
       a.click();
       URL.revokeObjectURL(url);
       toast(`Exported ${state.favorites.length} favorites and ${state.custom.length} own stations`);
+    }
+
+    // An M3U playlist, or a JSON backup from before the export became M3U.
+    function readBackup(text) {
+      if (/^\uFEFF?\s*#EXT/.test(text)) {
+        const { stations, favorites } = parseM3U(text);
+        if (!stations.length && !favorites.length) throw new Error("Nothing to import");
+        return { stations, favorites };
+      }
+      const parsed = JSON.parse(text);
+      const favorites = Array.isArray(parsed) ? parsed : parsed.favorites;
+      if (!Array.isArray(favorites)) throw new Error("Invalid format");
+      return { stations: Array.isArray(parsed.stations) ? parsed.stations : [], favorites };
     }
 
     async function importFavorites(event) {
       const file = event.target.files[0];
       if (!file) return;
       try {
-        const parsed = JSON.parse(await file.text());
-        const list = Array.isArray(parsed) ? parsed : parsed.favorites;
-        if (!Array.isArray(list)) throw new Error("Invalid format");
-        const { stations, ids } = mergeStations(state.custom, parsed.stations);
+        // Far above any real playlist; a bigger file would not fit in the browser's storage.
+        if (file.size > 2e6) throw new Error("Too big");
+        const backup = readBackup(await file.text());
+        const before = state.custom.length;
+        const { stations, ids } = mergeStations(state.custom, backup.stations);
         state.custom = stations;
         saveStations();
         rebuildChannels();
         const known = new Set(state.channels.map((c) => c.id));
-        const wanted = list.filter((id) => typeof id === "string").map((id) => ids.get(id) ?? id)
+        const wanted = backup.favorites.filter((id) => typeof id === "string").map((id) => ids.get(id) ?? id)
           // Before the SomaFM list has arrived there is nothing to check its ids against.
           // An own station that was refused must not stay behind as a favorite.
           .filter((id) => id !== FILES_ID && (known.has(id) || (!state.soma.length && !id.startsWith("custom-"))));
@@ -965,9 +1029,10 @@
         saveFavorites();
         renderList();
         renderPlayer();
-        toast(`Imported. ${state.favorites.length} favorites saved`);
+        const refused = backup.stations.filter((s) => !cleanStation(s)).length;
+        toast(`Imported ${state.custom.length - before} new stations${refused ? `, ${refused} could not be used` : ""}. ${state.favorites.length} favorites`);
       } catch (err) {
-        toast("That file is not a favorites export");
+        toast("No stations or favorites found in that file");
       }
       event.target.value = "";
     }
