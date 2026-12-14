@@ -20,8 +20,28 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
   pick them again after a reload
 - JSON export and import of favorites and your own stations
 - Radio static while you turn the dial
+- Keyboard shortcuts (below)
 - A "New version" bar with a Reload button after a deploy
 - 128k MP3 or 64k AAC streams
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Space` | Play or pause |
+| `M` | Mute |
+| `Up` `=` `+` / `Down` `-` | Volume up / down |
+| `Left` `PgUp` `P` `,` `<` | Previous station |
+| `Right` `PgDn` `N` `.` `>` | Next station |
+| `Home` / `End` | First / last station on the dial |
+| `1`-`9` / `0` | A favorite by its place / the last one |
+| `B` | Add or remove the station as a favorite |
+| `/` | Search the stations |
+| `Ins` | Add a station |
+| `F` | Full screen |
+
+Keys held with `Ctrl`, `Cmd` or `Alt` are left to the browser. While the focus
+is in the station list, `Up`, `Down`, `PgUp`, `PgDn`, `Home` and `End` scroll it.
 
 ## Development
 

@@ -1130,6 +1130,65 @@
       return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[c]);
     }
 
+    // where is what holds the focus: a text field or menu, a slider, or the station list.
+    // Those keep the keys they use themselves, and Ctrl/Cmd/Alt stay with the browser.
+    function shortcutFor(event, where) {
+      if (event.ctrlKey || event.metaKey || event.altKey || where === "field") return null;
+      let key = event.key;
+      // A Persian (or other non-Latin) layout types another character on the same key.
+      if (key.length === 1 && key > "\u007f") key = /^(Key|Digit)/.test(event.code) ? event.code.replace(/^(Key|Digit)/, "") : key;
+      if (key.length === 1) key = key.toLowerCase();
+      if (/^\d$/.test(key)) return "favorite" + key;
+      if (where === "slider" && /^(Arrow|Page|Home|End)/.test(key)) return null;
+      if (where === "list" && /^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(key)) return null;
+      const actions = {
+        b: "fav", Insert: "add", f: "full", m: "mute", "/": "search",
+        ArrowUp: "louder", "=": "louder", "+": "louder", ArrowDown: "quieter", "-": "quieter",
+        ArrowLeft: "prev", PageUp: "prev", p: "prev", ",": "prev", "<": "prev",
+        ArrowRight: "next", PageDown: "next", n: "next", ".": "next", ">": "next",
+        Home: "first", End: "last"
+      };
+      return Object.hasOwn(actions, key) ? actions[key] : null;
+    }
+
+    function focusKind(target) {
+      if (target.closest("[role=slider], input[type=range]")) return "slider";
+      if (target.closest("input, select, textarea")) return "field";
+      return target.closest(".list") ? "list" : "";
+    }
+
+    function openStations() {
+      if ($("stations").hidden) togglePanel("stations");
+    }
+
+    function runShortcut(action, repeated) {
+      if (action === "louder" || action === "quieter") {
+        setVolume(state.volume + (action === "louder" ? 0.05 : -0.05));
+        return toast(`Volume ${Math.round(state.volume * 100)}%`);
+      }
+      // A held key must not reconnect a stream (or flip a setting) many times a second.
+      if (repeated) return;
+      if (action === "prev") skip(-1);
+      else if (action === "next") skip(1);
+      else if (action === "first") tune(dialIds()[0]);
+      else if (action === "last") tune(dialIds().at(-1));
+      else if (action === "mute") $("mute").click();
+      else if (action === "fav") { if (!$("fav").disabled) toggleFavorite(state.current); }
+      else if (action === "full") {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.().catch(() => toast("Full screen is not available"));
+      }
+      else if (action === "add") { openStations(); showForm(true); }
+      else if (action === "search") { openStations(); if (!$("add-form").hidden) showForm(false); $("search").focus(); }
+      else if (action.startsWith("favorite")) {
+        const favs = state.favorites.filter(channelById);
+        const number = Number(action.slice(8));
+        const id = number ? favs[number - 1] : favs.at(-1);
+        if (id) tune(id);
+        else toast(number ? `No favorite number ${number}` : "No favorites yet");
+      }
+    }
+
     $("play").onclick = togglePlay;
     $("prev").onclick = () => skip(-1);
     $("next").onclick = () => skip(1);
@@ -1184,6 +1243,9 @@
       if (e.code === "Space" && !e.target.closest("button, input, select, a, [role=slider]")) { e.preventDefault(); togglePlay(); }
       if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
       else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
+      // The tuning and volume knobs handle their own keys first.
+      const action = e.defaultPrevented ? null : shortcutFor(e, focusKind(e.target));
+      if (action) { e.preventDefault(); runShortcut(action, e.repeat); }
     });
 
     audio.addEventListener("playing", () => { setBuffering(false); state.failed = 0; if (!turning) stopStatic(); renderPlayer(); });
