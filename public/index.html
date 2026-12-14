@@ -1030,7 +1030,10 @@
         renderList();
         renderPlayer();
         const refused = backup.stations.filter((s) => !cleanStation(s)).length;
-        toast(`Imported ${state.custom.length - before} new stations${refused ? `, ${refused} could not be used` : ""}. ${state.favorites.length} favorites`);
+        const added = state.custom.length - before;
+        // One entry per address, so the count can be lower than the file's without anything being wrong.
+        const already = backup.stations.length - refused - added;
+        toast(`Imported ${added} new stations${already ? `, ${already} repeated or already saved` : ""}${refused ? `, ${refused} could not be used` : ""}. ${state.favorites.length} favorites`);
       } catch (err) {
         toast("No stations or favorites found in that file");
       }
