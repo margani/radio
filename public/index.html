@@ -1021,6 +1021,21 @@
     }
 
     let commitTimer;
+    // Calls onStep with 1 (wheel up or right) or -1. A trackpad sends dozens of tiny
+    // events per flick, so distance counts, not events.
+    function onWheel(element, onStep) {
+      let scrolled = 0;
+      element.addEventListener("wheel", (e) => {
+        // Ctrl + wheel (and a pinch) is the browser's zoom.
+        if (e.ctrlKey) return;
+        e.preventDefault();
+        scrolled += (e.deltaX - e.deltaY) * (e.deltaMode ? 33 : 1);
+        if (Math.abs(scrolled) < 50) return;
+        onStep(scrolled > 0 ? 1 : -1);
+        scrolled = 0;
+      }, { passive: false });
+    }
+
     // A knob reports how far it was turned, in degrees; onTurn gets that and onRelease ends it.
     function makeKnob(knob, onTurn, onRelease, onKey) {
       let last = null;
@@ -1036,15 +1051,7 @@
         last = now;
       };
       knob.onpointerup = knob.onpointercancel = () => { if (last !== null) { last = null; onRelease(); } };
-      // A trackpad sends dozens of tiny events per flick, so distance counts, not events.
-      let scrolled = 0;
-      knob.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        scrolled += (e.deltaX - e.deltaY) * (e.deltaMode ? 33 : 1);
-        if (Math.abs(scrolled) < 50) return;
-        onKey(scrolled > 0 ? "ArrowUp" : "ArrowDown");
-        scrolled = 0;
-      }, { passive: false });
+      onWheel(knob, (step) => onKey(step > 0 ? "ArrowUp" : "ArrowDown"));
       knob.onkeydown = (e) => {
         if (!/^(Arrow(Up|Down|Left|Right)|Page(Up|Down)|Home|End)$/.test(e.key)) return;
         e.preventDefault();
@@ -1067,10 +1074,6 @@
         () => { volume = null; },
         (key) => setVolume(keyStep(key, state.volume, 0, 1, 0.05, 0.2)));
       let turned = 0;
-      const moveTo = (index) => {
-        const to = Math.min(Number($("dial").max), Math.max(0, index));
-        if (to !== Number($("dial").value)) previewTune(to);
-      };
       makeKnob($("knob-tune"),
         (degrees) => {
           turned += degrees;
@@ -1082,9 +1085,19 @@
         () => { turned = 0; commitTune(); },
         (key) => {
           moveTo(keyStep(key, Number($("dial").value), 0, Number($("dial").max), 1, 5));
-          clearTimeout(commitTimer);
-          commitTimer = setTimeout(commitTune, 600);
+          commitSoon();
         });
+    }
+
+    function moveTo(index) {
+      const to = Math.min(Number($("dial").max), Math.max(0, index));
+      if (to !== Number($("dial").value)) previewTune(to);
+    }
+
+    // For steps with no release: play the station the needle rests on.
+    function commitSoon() {
+      clearTimeout(commitTimer);
+      commitTimer = setTimeout(commitTune, 600);
     }
 
     function applyVolume() {
@@ -1203,6 +1216,9 @@
     $("mute").onclick = () => { state.muted = !state.muted; applyVolume(); savePrefs(); stopStatic(); };
     $("volume").oninput = (e) => setVolume(Number(e.target.value));
     setupKnobs();
+    // The wheel does what is under the pointer; the station list keeps scrolling.
+    onWheel(document.querySelector(".window"), (step) => { moveTo(Number($("dial").value) + step); commitSoon(); });
+    for (const id of ["mute", "volume"]) onWheel($(id), (step) => setVolume(state.volume + step * 0.05));
     $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };
     $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
     $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };

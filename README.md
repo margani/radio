@@ -20,6 +20,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
   pick them again after a reload
 - JSON export and import of favorites and your own stations
 - Radio static while you turn the dial
+- Mouse wheel over the display changes the station, over the volume control or a
+  knob changes that
 - Keyboard shortcuts (below)
 - A "New version" bar with a Reload button after a deploy
 - 128k MP3 or 64k AAC streams
