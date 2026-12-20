@@ -17,6 +17,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 - Favorites, kept in the browser
 - Your own stations: a name and an `https` stream address (not a `.pls`/`.m3u`
   playlist), kept in the browser
+- Delete all your stations shown in the list at once; search or pick a category
+  first to delete only those
 - Your own audio files as a station, in order or shuffled. Nothing is uploaded;
   pick them again after a reload
 - Export and import as an M3U playlist: your own stations with cover
