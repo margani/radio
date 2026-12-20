@@ -906,6 +906,9 @@
 
     function stopPlaying() {
       wanted = false;
+      // A station the needle has only just reached must not start after this.
+      clearTimeout(commitTimer);
+      if (turning) { turning = false; stopStatic(); }
       reconnect.stop();
       audio.pause();
       setBuffering(false);
@@ -1455,12 +1458,17 @@
     // The wheel does what is under the pointer; the station list keeps scrolling.
     onWheel(document.querySelector(".window"), (step) => { moveTo(Number($("dial").value) + step); commitSoon(); });
     for (const id of ["mute", "volume"]) onWheel($(id), (step) => setVolume(state.volume + step * 0.05));
-    $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs();
+    $("quality").onchange = (e) => {
+      // In a stall or an outage the station was heard, only at the other quality, so keep
+      // trying. While it plays well, a quality that fails is one the station lacks.
+      const interrupted = isLive() && (reconnect.active || !navigator.onLine || $("radio").classList.contains("buffering"));
+      state.quality = e.target.value;
+      savePrefs();
       if (!isOn()) return;
-      if (!reconnect.active) { reconnect.stop(); return startStream(); }
-      // Retrying: the station was heard, only at the other quality. Try that one now.
-      heard = sourceOf(state.current);
-      reconnect.online();
+      if (interrupted) heard = sourceOf(state.current);
+      if (reconnect.active) return reconnect.online();
+      reconnect.stop();
+      startStream();
     };
     $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
     $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };
@@ -1533,7 +1541,7 @@
       setBuffering(false);
       renderPlayer();
       // One bad file must not stop the rest; give up once every file has failed.
-      if (state.current === FILES_ID && ++state.failed < state.files.length) { toast("Skipped a file that cannot be played"); return playTrack(1); }
+      if (wanted && state.current === FILES_ID && ++state.failed < state.files.length) { toast("Skipped a file that cannot be played"); return playTrack(1); }
       if (tell) toast(failureMessage());
     });
 
