@@ -644,6 +644,8 @@
       saveFavorites();
       if (state.current === id) {
         state.current = null;
+        reconnect.stop();
+        heard = null;
         audio.pause();
         audio.removeAttribute("src");
         $("station").textContent = "SomaFM";
@@ -812,6 +814,68 @@
       return "Could not start the stream. Try the other quality.";
     }
 
+    // A live stream that drops comes back by itself. restart reconnects it, giveUp ends the
+    // trying; offline, nothing is tried until online() is called.
+    function createReconnect(restart, giveUp, isOnline, timers = globalThis) {
+      const DELAYS = [1000, 2000, 5000, 10000, 20000, 30000, 30000, 30000, 30000, 30000];
+      const STALL = 15000;
+      let tries = 0, timer = null, stall = null, active = false;
+      const clear = () => {
+        timers.clearTimeout(timer);
+        timers.clearTimeout(stall);
+        timer = stall = null;
+      };
+      const stop = () => { clear(); tries = 0; active = false; };
+      const dropped = () => {
+        // One failure can raise several events.
+        if (timer !== null) return;
+        timers.clearTimeout(stall);
+        stall = null;
+        if (isOnline() && tries >= DELAYS.length) { stop(); giveUp(); return; }
+        active = true;
+        if (isOnline()) timer = timers.setTimeout(() => { timer = null; restart(); }, DELAYS[tries++]);
+      };
+      return {
+        get active() { return active; },
+        dropped,
+        stop,
+        stalled() {
+          if (timer === null && stall === null) stall = timers.setTimeout(() => { stall = null; dropped(); }, STALL);
+        },
+        online() {
+          if (!active) return;
+          clear();
+          tries = 0;
+          restart();
+        }
+      };
+    }
+
+    // The station that has been heard since it was chosen. One that never played
+    // has a bad address or format, and trying again would not help.
+    let heard = null;
+    const reconnect = createReconnect(
+      () => { startStream(); reconnect.stalled(); renderPlayer(); },
+      () => { heard = null; audio.pause(); setBuffering(false); renderPlayer(); toast("The stream stopped. Press play to reconnect."); },
+      () => navigator.onLine
+    );
+    const isOn = () => reconnect.active || !audio.paused;
+
+    function stopPlaying() {
+      reconnect.stop();
+      audio.pause();
+      setBuffering(false);
+      renderPlayer();
+    }
+
+    function streamDropped() {
+      if (state.current !== heard) return false;
+      setBuffering(true);
+      reconnect.dropped();
+      renderPlayer();
+      return true;
+    }
+
     let attempts = 0;
     function startStream() {
       const attempt = ++attempts;
@@ -822,6 +886,9 @@
       audio.play().catch((err) => {
         // A newer station or file replaced this one before it started.
         if (err.name === "AbortError" || attempt !== attempts) return;
+        // A failed retry raises the error event too, which plans the next one.
+        if (reconnect.active && err.name !== "NotAllowedError") return;
+        reconnect.stop();
         setBuffering(false);
         // iOS may refuse to start by itself after the file picker closes.
         toast(err.name === "NotAllowedError" ? "Press play to start" : failureMessage());
@@ -830,6 +897,8 @@
 
     function tune(id) {
       if (!channelById(id)) return;
+      reconnect.stop();
+      if (id !== state.current) heard = null;
       state.current = id;
       // Files are gone after a reload, so they are not the station to come back to.
       if (id !== FILES_ID) store(STORAGE_LAST_KEY, id);
@@ -839,7 +908,7 @@
     }
 
     function togglePlay() {
-      if (!audio.paused) return audio.pause();
+      if (isOn()) return stopPlaying();
       if (channelById(state.current)) return startStream();
       const first = state.favorites.find(channelById) || (state.soma[0] || state.channels[0])?.id;
       if (first) tune(first);
@@ -868,7 +937,8 @@
     let turning = false;
     function renderPlayer() {
       const channel = channelById(state.current);
-      const playing = !audio.paused;
+      // While reconnecting the radio is still on: the button stops it.
+      const playing = isOn();
       const ids = dialIds();
       $("radio").classList.toggle("playing", playing);
       $("play-icon").setAttribute("href", playing ? "#i-pause" : "#i-play");
@@ -890,6 +960,7 @@
         showStation(channel);
         $("dial").value = ids.indexOf(channel.id);
         $("dial").setAttribute("aria-valuetext", channel.title);
+        if (reconnect.active) $("track").textContent = navigator.onLine ? "Reconnecting…" : "Waiting for the network…";
       }
       syncKnobs();
       document.title = `${playing ? "▶ " : ""}${channel.title} · SomaFM Radio`;
@@ -905,7 +976,7 @@
         album: channel.own || channel.id === FILES_ID ? "" : "SomaFM",
         artwork: [{ src: channel.largeimage || channel.image || NO_ART }]
       });
-      navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
+      navigator.mediaSession.playbackState = isOn() ? "playing" : "paused";
     }
 
     function renderGenres() {
@@ -1088,7 +1159,7 @@
       const id = dialIds()[$("dial").value];
       if (!id) return;
       // Back where it started: reconnecting would only cut the sound.
-      if (id === state.current && !audio.paused) { stopStatic(); renderPlayer(); return; }
+      if (id === state.current && !audio.paused && !reconnect.active) { stopStatic(); renderPlayer(); return; }
       stopStaticIn(2500);
       tune(id);
     }
@@ -1320,7 +1391,7 @@
     // The wheel does what is under the pointer; the station list keeps scrolling.
     onWheel(document.querySelector(".window"), (step) => { moveTo(Number($("dial").value) + step); commitSoon(); });
     for (const id of ["mute", "volume"]) onWheel($(id), (step) => setVolume(state.volume + step * 0.05));
-    $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };
+    $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (isOn()) { reconnect.stop(); startStream(); } };
     $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
     $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };
     $("tab-all").onclick = () => setViewMode("all");
@@ -1342,7 +1413,7 @@
       else if (act === "down") moveFavorite(id, 1);
       else if (act === "remove") removeStation(id);
       else if (act === "shuffle") toggleShuffle();
-      else if (id === state.current && !audio.paused) audio.pause();
+      else if (id === state.current && isOn()) stopPlaying();
       else tune(id);
     };
     // Station art that fails to load falls back to the app icon.
@@ -1365,21 +1436,32 @@
       if (action) { e.preventDefault(); runShortcut(action, e.repeat); }
     });
 
-    audio.addEventListener("playing", () => { setBuffering(false); state.failed = 0; if (!turning) stopStatic(); renderPlayer(); });
-    audio.addEventListener("ended", () => { if (state.current === FILES_ID) playTrack(1); });
-    audio.addEventListener("pause", () => { setBuffering(false); renderPlayer(); });
-    audio.addEventListener("waiting", () => setBuffering(true));
+    audio.addEventListener("playing", () => { reconnect.stop(); heard = state.current === FILES_ID ? null : state.current; setBuffering(false); state.failed = 0; if (!turning) stopStatic(); renderPlayer(); });
+    // A live stream has no end, so "ended" means the server closed the connection.
+    audio.addEventListener("ended", () => { if (state.current === FILES_ID) playTrack(1); else streamDropped(); });
+    audio.addEventListener("pause", () => {
+      // A pause from outside (a call, unplugged headphones) must not be undone by a retry. A new
+      // source also raises this event, but by then play() has been called again.
+      if (audio.paused && !audio.ended && !audio.error) reconnect.stop();
+      setBuffering(false);
+      renderPlayer();
+    });
+    audio.addEventListener("waiting", () => { setBuffering(true); if (state.current === heard) reconnect.stalled(); });
+    addEventListener("online", () => reconnect.online());
     audio.addEventListener("error", () => {
+      if (streamDropped()) return;
+      // Nothing is playing, so the button must offer Play, not Pause.
+      if (state.current !== FILES_ID) audio.pause();
       setBuffering(false);
       renderPlayer();
       // One bad file must not stop the rest; give up once every file has failed.
       if (state.current === FILES_ID && ++state.failed < state.files.length) { toast("Skipped a file that cannot be played"); return playTrack(1); }
-      toast(state.current === FILES_ID || channelById(state.current)?.own ? failureMessage() : "The stream stopped. Press play to reconnect.");
+      toast(failureMessage());
     });
 
     if ("mediaSession" in navigator) {
-      navigator.mediaSession.setActionHandler("play", togglePlay);
-      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("play", () => { if (!isOn()) togglePlay(); });
+      navigator.mediaSession.setActionHandler("pause", stopPlaying);
       navigator.mediaSession.setActionHandler("previoustrack", () => skip(-1));
       navigator.mediaSession.setActionHandler("nexttrack", () => skip(1));
     }
