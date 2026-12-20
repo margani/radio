@@ -204,6 +204,16 @@
       transition: opacity .2s ease-out; zoom: var(--scale, 1);
     }
     .toast:empty { opacity: 0; }
+    .keys { margin: auto; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh / var(--scale, 1) - 24px); overflow-y: auto; color: var(--ink); padding: 16px; zoom: var(--scale, 1); }
+    .keys::backdrop { background: rgb(0 0 0 / .5); }
+    .keys h2 { font-size: 15px; margin-bottom: 10px; }
+    .keys dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 13px; align-items: center; }
+    .keys dd { text-align: right; white-space: nowrap; }
+    .keys kbd { font: inherit; font-size: 12px; display: inline-block; min-width: 22px; padding: 1px 5px; text-align: center; border: 1px solid var(--line); border-radius: 5px; background: var(--case-2); }
+    .keys form { margin-top: 12px; }
+    .keys form button { width: 100%; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--case-2); font-size: 13px; }
+    /* A touch screen has no keys to list. */
+    @media not all and (hover: hover) and (pointer: fine) { #keys-btn { display: none; } }
     @media (max-height: 640px) { .stations, [data-theme="vintage"] .stations, [data-theme="vintage"] .update:not([hidden]) ~ .stations { height: auto; } .list { flex: none; height: 168px; } }
     /* A phone has no room for a fifth button, and nothing to gain from it. */
     @media (max-width: 599px) { #full-btn { display: none; } }
@@ -326,11 +336,30 @@
       </form>
       <div class="foot">
         <a href="https://somafm.com/support/" target="_blank" rel="noopener">Support SomaFM</a>
+        <button id="keys-btn">Keys</button>
         <span>Backup: <button id="export">Export</button><button id="import">Import</button></span>
         <input id="import-file" type="file" accept=".m3u,.m3u8,.json,audio/x-mpegurl,audio/mpegurl,application/vnd.apple.mpegurl,application/json" hidden>
       </div>
     </section>
   </main>
+
+  <dialog class="panel keys" id="keys" aria-labelledby="keys-title">
+    <h2 id="keys-title">Keyboard shortcuts</h2>
+    <dl>
+        <dt>Play or pause</dt><dd><kbd>Space</kbd></dd>
+        <dt>Mute</dt><dd><kbd>M</kbd></dd>
+        <dt>Volume</dt><dd><kbd>↑</kbd> <kbd>↓</kbd> <kbd>+</kbd> <kbd>−</kbd></dd>
+        <dt>Previous or next station</dt><dd><kbd>←</kbd> <kbd>→</kbd> <kbd>P</kbd> <kbd>N</kbd></dd>
+        <dt>First or last station</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd>
+        <dt>Favorite by its place</dt><dd><kbd>1–9</kbd> <kbd>0 = last</kbd></dd>
+        <dt>Add or remove favorite</dt><dd><kbd>B</kbd></dd>
+        <dt>Search stations</dt><dd><kbd>/</kbd></dd>
+        <dt>Add a station</dt><dd><kbd>Ins</kbd></dd>
+        <dt>Full screen</dt><dd><kbd>F</kbd></dd>
+        <dt>This list</dt><dd><kbd>?</kbd></dd>
+    </dl>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
 
   <div class="toast" id="toast" role="status"></div>
   <audio id="audio" preload="none"></audio>
@@ -1306,6 +1335,8 @@
     function shortcutFor(event, where) {
       if (event.ctrlKey || event.metaKey || event.altKey || where === "field") return null;
       let key = event.key;
+      // Shift + / is "?" on a Latin layout and "؟" on a Persian one.
+      if (key === "?" || (event.shiftKey && event.code === "Slash")) return "help";
       // A Persian (or other non-Latin) layout types another character on the same key.
       if (key.length === 1 && key > "\u007f") key = /^(Key|Digit)/.test(event.code) ? event.code.replace(/^(Key|Digit)/, "") : key;
       if (key.length === 1) key = key.toLowerCase();
@@ -1351,6 +1382,12 @@
       stage.style.zoom = scale;
     }
 
+    function showKeys() {
+      $("keys").showModal();
+      // Focusing Close scrolls a short screen past the top of the list.
+      $("keys").scrollTop = 0;
+    }
+
     function openStations() {
       if ($("stations").hidden) togglePanel("stations");
     }
@@ -1369,6 +1406,7 @@
       else if (action === "mute") $("mute").click();
       else if (action === "fav") { if (!$("fav").disabled) toggleFavorite(state.current); }
       else if (action === "full") toggleFullscreen();
+      else if (action === "help") showKeys();
       else if (action === "add") { openStations(); showForm(true); }
       else if (action === "search") { openStations(); if (!$("add-form").hidden) showForm(false); $("search").focus(); }
       else if (action.startsWith("favorite")) {
@@ -1441,7 +1479,12 @@
       applyTheme(button.dataset.themeChoice);
     };
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(stored(STORAGE_THEME_KEY) || "auto"));
+    $("keys-btn").onclick = showKeys;
+    // A click on the dimmed page around the list closes it.
+    $("keys").onclick = (e) => { if (e.target === $("keys")) $("keys").close(); };
     document.addEventListener("keydown", (e) => {
+      // The open list takes the keyboard; the browser closes it on Escape.
+      if ($("keys").open) return;
       if (e.code === "Space" && !e.target.closest("button, input, select, a, [role=slider]")) { e.preventDefault(); togglePlay(); }
       if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
       else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);

@@ -43,3 +43,10 @@ test('typing, sliders and the station list keep their keys', () => {
   for (const key of ['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']) assert.equal(action(key, {}, 'list'), null, key);
   assert.equal(action('ArrowRight', {}, 'list'), 'next');
 });
+
+test('? opens the list of shortcuts, on a Persian layout too', () => {
+  assert.equal(action('?', { code: 'Slash', shiftKey: true }), 'help');
+  assert.equal(action('؟', { code: 'Slash', shiftKey: true }), 'help');
+  assert.equal(action('/', { code: 'Slash' }), 'search');
+  assert.equal(action('?', {}, 'field'), null);
+});
