@@ -29,6 +29,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
   knob changes that
 - Keyboard shortcuts (below)
 - A "New version" bar with a Reload button after a deploy
+- A stream that drops or stalls is reconnected by itself; offline, it waits for
+  the network
 - 128k MP3 or 64k AAC streams
 
 ## Keyboard shortcuts
