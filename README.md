@@ -50,6 +50,7 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 | `/` | Search the stations |
 | `Ins` | Add a station |
 | `F` | Full screen |
+| `?` | This list, in the app (also `Keys` under the station list) |
 
 Keys held with `Ctrl`, `Cmd` or `Alt` are left to the browser. While the focus
 is in the station list, `Up`, `Down`, `PgUp`, `PgDn`, `Home` and `End` scroll it.
