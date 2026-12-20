@@ -43,3 +43,19 @@ test('typing, sliders and the station list keep their keys', () => {
   for (const key of ['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']) assert.equal(action(key, {}, 'list'), null, key);
   assert.equal(action('ArrowRight', {}, 'list'), 'next');
 });
+
+test('? opens the list of shortcuts, on a Persian layout too', () => {
+  assert.equal(action('?', { code: 'Slash', shiftKey: true }), 'help');
+  assert.equal(action('؟', { code: 'Slash', shiftKey: true }), 'help');
+  assert.equal(action('/', { code: 'Slash' }), 'search');
+  assert.equal(action('?', {}, 'field'), null);
+});
+
+test('the list in the app names every key', () => {
+  const dialog = /<dialog[^>]*id="keys"[\s\S]*?<\/dialog>/.exec(html)?.[0] ?? '';
+  const listed = [...dialog.matchAll(/<kbd>(.*?)<\/kbd>/g)].map((m) => m[1]);
+  assert.ok(listed.length, 'no keys listed');
+  for (const key of ['↑', '+', '=', '↓', '−', '←', '→', 'PgUp', 'PgDn', 'P', 'N', ',', '.', '&lt;', '&gt;']) {
+    assert.ok(listed.includes(key), `${key} is not listed`);
+  }
+});

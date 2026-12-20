@@ -17,6 +17,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 - Favorites, kept in the browser
 - Your own stations: a name and an `https` stream address (not a `.pls`/`.m3u`
   playlist), kept in the browser
+- Delete all your stations shown in the list at once; search or pick a category
+  first to delete only those
 - Your own audio files as a station, in order or shuffled. Nothing is uploaded;
   pick them again after a reload
 - Export and import as an M3U playlist: your own stations with cover
@@ -29,6 +31,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
   knob changes that
 - Keyboard shortcuts (below)
 - A "New version" bar with a Reload button after a deploy
+- A stream that drops or stalls is reconnected by itself; offline, it waits for
+  the network
 - 128k MP3 or 64k AAC streams
 
 ## Keyboard shortcuts
@@ -46,6 +50,7 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 | `/` | Search the stations |
 | `Ins` | Add a station |
 | `F` | Full screen |
+| `?` | This list, in the app (also `Keys` under the station list) |
 
 Keys held with `Ctrl`, `Cmd` or `Alt` are left to the browser. While the focus
 is in the station list, `Up`, `Down`, `PgUp`, `PgDn`, `Home` and `End` scroll it.

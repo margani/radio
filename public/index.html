@@ -179,6 +179,8 @@
     .mini { width: 32px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); flex: none; }
     .mini svg.i { width: 17px; height: 17px; }
     .mini.on { color: var(--ink); }
+    .bulk { text-align: center; padding: 4px 0 8px; }
+    .bulk button { font-size: 12px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
     .empty { color: var(--ink-2); text-align: center; padding: 32px 16px; }
     .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
     .foot a { color: inherit; text-underline-offset: 3px; }
@@ -202,6 +204,16 @@
       transition: opacity .2s ease-out; zoom: var(--scale, 1);
     }
     .toast:empty { opacity: 0; }
+    .keys { margin: auto; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh / var(--scale, 1) - 24px); overflow-y: auto; color: var(--ink); padding: 16px; zoom: var(--scale, 1); }
+    .keys::backdrop { background: rgb(0 0 0 / .5); }
+    .keys h2 { font-size: 15px; margin-bottom: 10px; }
+    .keys dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 13px; align-items: center; }
+    .keys dd { text-align: right; white-space: nowrap; }
+    .keys kbd { font: inherit; font-size: 12px; display: inline-block; min-width: 22px; padding: 1px 5px; text-align: center; border: 1px solid var(--line); border-radius: 5px; background: var(--case-2); }
+    .keys form { margin-top: 12px; }
+    .keys form button { width: 100%; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--case-2); font-size: 13px; }
+    /* A touch screen has no keys to list. */
+    @media not all and (hover: hover) and (pointer: fine) { #keys-btn { display: none; } }
     @media (max-height: 640px) { .stations, [data-theme="vintage"] .stations, [data-theme="vintage"] .update:not([hidden]) ~ .stations { height: auto; } .list { flex: none; height: 168px; } }
     /* A phone has no room for a fifth button, and nothing to gain from it. */
     @media (max-width: 599px) { #full-btn { display: none; } }
@@ -324,11 +336,32 @@
       </form>
       <div class="foot">
         <a href="https://somafm.com/support/" target="_blank" rel="noopener">Support SomaFM</a>
+        <button id="keys-btn">Keys</button>
         <span>Backup: <button id="export">Export</button><button id="import">Import</button></span>
         <input id="import-file" type="file" accept=".m3u,.m3u8,.json,audio/x-mpegurl,audio/mpegurl,application/vnd.apple.mpegurl,application/json" hidden>
       </div>
     </section>
   </main>
+
+  <dialog class="panel keys" id="keys" aria-labelledby="keys-title">
+    <h2 id="keys-title">Keyboard shortcuts</h2>
+    <dl>
+        <dt>Play or pause</dt><dd><kbd>Space</kbd></dd>
+        <dt>Mute</dt><dd><kbd>M</kbd></dd>
+        <dt>Volume up</dt><dd><kbd>↑</kbd> <kbd>+</kbd> <kbd>=</kbd></dd>
+        <dt>Volume down</dt><dd><kbd>↓</kbd> <kbd>−</kbd></dd>
+        <dt>Previous station</dt><dd><kbd>←</kbd> <kbd>PgUp</kbd> <kbd>P</kbd> <kbd>,</kbd> <kbd>&lt;</kbd></dd>
+        <dt>Next station</dt><dd><kbd>→</kbd> <kbd>PgDn</kbd> <kbd>N</kbd> <kbd>.</kbd> <kbd>&gt;</kbd></dd>
+        <dt>First or last station</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd>
+        <dt>Favorite by its place</dt><dd><kbd>1–9</kbd> <kbd>0 = last</kbd></dd>
+        <dt>Add or remove favorite</dt><dd><kbd>B</kbd></dd>
+        <dt>Search stations</dt><dd><kbd>/</kbd></dd>
+        <dt>Add a station</dt><dd><kbd>Ins</kbd></dd>
+        <dt>Full screen</dt><dd><kbd>F</kbd></dd>
+        <dt>This list</dt><dd><kbd>?</kbd></dd>
+    </dl>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
 
   <div class="toast" id="toast" role="status"></div>
   <audio id="audio" preload="none"></audio>
@@ -635,15 +668,24 @@
       $("list").scrollTop = 0;
     }
 
-    function removeStation(id) {
-      const station = state.custom.find((s) => s.id === id);
-      if (!station || !confirm(`Remove ${station.title}?`)) return;
-      state.custom = state.custom.filter((s) => s.id !== id);
-      state.favorites = state.favorites.filter((f) => f !== id);
+    // Only own stations can be deleted, whatever else the ids name.
+    function withoutStations(custom, favorites, ids) {
+      const gone = new Set(custom.map((s) => s.id).filter((id) => ids.includes(id)));
+      return { custom: custom.filter((s) => !gone.has(s.id)), favorites: favorites.filter((f) => !gone.has(f)), removed: gone.size };
+    }
+
+    function removeStations(ids) {
+      const named = state.custom.filter((s) => ids.includes(s.id));
+      const what = named.length === 1 ? named[0].title : `${named.length} stations`;
+      if (!named.length || !confirm(named.length === 1 ? `Remove ${what}?` : `Remove these ${what}? Export first to keep a copy.`)) return;
+      ({ custom: state.custom, favorites: state.favorites } = withoutStations(state.custom, state.favorites, ids));
       saveStations();
       saveFavorites();
-      if (state.current === id) {
+      if (ids.includes(state.current)) {
         state.current = null;
+        wanted = false;
+        reconnect.stop();
+        heard = null;
         audio.pause();
         audio.removeAttribute("src");
         $("station").textContent = "SomaFM";
@@ -655,7 +697,7 @@
       renderList();
       renderPlayer();
       $("add-btn").focus({ preventScroll: true });
-      toast(`Removed ${station.title}`);
+      toast(`Removed ${what}`);
     }
 
     function showForm(open) {
@@ -812,17 +854,95 @@
       return "Could not start the stream. Try the other quality.";
     }
 
+    // A live stream that drops comes back by itself. restart reconnects it, giveUp ends the
+    // trying; offline, nothing is tried until online() is called.
+    function createReconnect(restart, giveUp, isOnline, timers = globalThis) {
+      const DELAYS = [1000, 2000, 5000, 10000, 20000, 30000, 30000, 30000, 30000, 30000];
+      const STALL = 15000;
+      let tries = 0, timer = null, stall = null, active = false;
+      const clear = () => {
+        timers.clearTimeout(timer);
+        timers.clearTimeout(stall);
+        timer = stall = null;
+      };
+      const stop = () => { clear(); tries = 0; active = false; };
+      const dropped = () => {
+        // One failure can raise several events.
+        if (timer !== null) return;
+        timers.clearTimeout(stall);
+        stall = null;
+        if (isOnline() && tries >= DELAYS.length) { stop(); giveUp(); return; }
+        active = true;
+        if (isOnline()) timer = timers.setTimeout(() => { timer = null; restart(); }, DELAYS[tries++]);
+      };
+      return {
+        get active() { return active; },
+        dropped,
+        stop,
+        stalled() {
+          if (timer === null && stall === null) stall = timers.setTimeout(() => { stall = null; dropped(); }, STALL);
+        },
+        online() {
+          if (!active) return;
+          clear();
+          tries = 0;
+          restart();
+        }
+      };
+    }
+
+    // wanted is false once the user (or a call, or a failure) has stopped the radio: a late
+    // error from the old connection must not start it again.
+    let wanted = false;
+    // The address heard since the station was chosen. One that never played is a bad
+    // address or format (or a quality that station lacks), and retrying would not help.
+    let heard = null;
+    const reconnect = createReconnect(
+      () => { startStream(); reconnect.stalled(); renderPlayer(); },
+      () => { wanted = false; heard = null; audio.pause(); setBuffering(false); renderPlayer(); toast("The stream stopped. Press play to reconnect."); },
+      () => navigator.onLine
+    );
+    const isOn = () => reconnect.active || !audio.paused;
+
+    function stopPlaying() {
+      wanted = false;
+      // A station the needle has only just reached must not start after this.
+      clearTimeout(commitTimer);
+      if (turning) { turning = false; stopStatic(); }
+      reconnect.stop();
+      audio.pause();
+      setBuffering(false);
+      renderPlayer();
+    }
+
+    const isLive = () => wanted && state.current !== FILES_ID && !!channelById(state.current) && heard === sourceOf(state.current);
+
+    function streamDropped() {
+      if (!isLive()) return false;
+      setBuffering(true);
+      reconnect.dropped();
+      renderPlayer();
+      return true;
+    }
+
     let attempts = 0;
     function startStream() {
       const attempt = ++attempts;
       const source = sourceOf(state.current);
+      wanted = true;
       setBuffering(true);
       // A file resumes where it stopped; a live stream reconnects.
       if (state.current !== FILES_ID || audio.src !== source || audio.ended) audio.src = source;
       audio.play().catch((err) => {
         // A newer station or file replaced this one before it started.
         if (err.name === "AbortError" || attempt !== attempts) return;
+        // A failed retry raises the error event too, which plans the next one.
+        if (err.name !== "NotAllowedError" && (reconnect.active || isLive())) return;
+        wanted = false;
+        reconnect.stop();
+        if (state.current !== FILES_ID) audio.pause();
         setBuffering(false);
+        renderPlayer();
         // iOS may refuse to start by itself after the file picker closes.
         toast(err.name === "NotAllowedError" ? "Press play to start" : failureMessage());
       });
@@ -830,6 +950,8 @@
 
     function tune(id) {
       if (!channelById(id)) return;
+      reconnect.stop();
+      if (id !== state.current) heard = null;
       state.current = id;
       // Files are gone after a reload, so they are not the station to come back to.
       if (id !== FILES_ID) store(STORAGE_LAST_KEY, id);
@@ -839,7 +961,7 @@
     }
 
     function togglePlay() {
-      if (!audio.paused) return audio.pause();
+      if (isOn()) return stopPlaying();
       if (channelById(state.current)) return startStream();
       const first = state.favorites.find(channelById) || (state.soma[0] || state.channels[0])?.id;
       if (first) tune(first);
@@ -868,7 +990,8 @@
     let turning = false;
     function renderPlayer() {
       const channel = channelById(state.current);
-      const playing = !audio.paused;
+      // While reconnecting the radio is still on: the button stops it.
+      const playing = isOn();
       const ids = dialIds();
       $("radio").classList.toggle("playing", playing);
       $("play-icon").setAttribute("href", playing ? "#i-pause" : "#i-play");
@@ -890,6 +1013,7 @@
         showStation(channel);
         $("dial").value = ids.indexOf(channel.id);
         $("dial").setAttribute("aria-valuetext", channel.title);
+        if (reconnect.active) $("track").textContent = navigator.onLine ? "Reconnecting…" : "Waiting for the network…";
       }
       syncKnobs();
       document.title = `${playing ? "▶ " : ""}${channel.title} · SomaFM Radio`;
@@ -905,7 +1029,7 @@
         album: channel.own || channel.id === FILES_ID ? "" : "SomaFM",
         artwork: [{ src: channel.largeimage || channel.image || NO_ART }]
       });
-      navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
+      navigator.mediaSession.playbackState = isOn() ? "playing" : "paused";
     }
 
     function renderGenres() {
@@ -939,6 +1063,11 @@
       const button = (act, id, icon, label, extra = "") =>
         `<button class="mini ${extra}" ${act === "shuffle" ? `aria-pressed="${state.shuffle}"` : ""} data-act="${act}" data-id="${id}" aria-label="${label}" title="${label}"><svg class="i ${extra === "on" && icon === "star" ? "solid" : ""}"><use href="#i-${icon}"/></svg></button>`;
 
+      // After the last own station, so it sits with what it deletes (in Favorites they are
+      // mixed with others, so at the end). The view, search and category decide which.
+      const own = list.filter((c) => c.own);
+      const lastOwn = own.length > 1 ? (favView ? list : own).at(-1).id : null;
+
       $("list").innerHTML = list.map((c, i) => {
         const id = escapeHtml(c.id);
         const title = escapeHtml(c.title);
@@ -954,11 +1083,11 @@
           ${c.id === FILES_ID
             ? button("shuffle", id, "shuffle", "Shuffle", state.shuffle ? "on" : "")
             : button("fav", id, "star", isFav ? `Remove ${title} from favorites` : `Add ${title} to favorites`, isFav ? "on" : "")}
-        </li>`;
+        </li>${c.id === lastOwn ? `<li class="bulk"><button data-act="remove-shown">Delete these ${own.length} stations of yours</button></li>` : ""}`;
       }).join("") || `<li class="empty">${favView && !state.favorites.length ? "No favorites yet. Star a station to keep it here." : "No station matches. Clear the search or pick another genre."}</li>`;
 
       if (focused) {
-        const again = $("list").querySelector(`[data-act="${focused[0]}"][data-id="${focused[1]}"]`);
+        const again = $("list").querySelector(`[data-act="${focused[0]}"]${focused[1] ? `[data-id="${focused[1]}"]` : ""}`);
         if (again) again.focus({ preventScroll: true });
       }
     }
@@ -1088,7 +1217,7 @@
       const id = dialIds()[$("dial").value];
       if (!id) return;
       // Back where it started: reconnecting would only cut the sound.
-      if (id === state.current && !audio.paused) { stopStatic(); renderPlayer(); return; }
+      if (id === state.current && !audio.paused && !reconnect.active) { stopStatic(); renderPlayer(); return; }
       stopStaticIn(2500);
       tune(id);
     }
@@ -1222,6 +1351,8 @@
     function shortcutFor(event, where) {
       if (event.ctrlKey || event.metaKey || event.altKey || where === "field") return null;
       let key = event.key;
+      // Shift + / is "?" on a Latin layout and "؟" on a Persian one.
+      if (key === "?" || (event.shiftKey && event.code === "Slash")) return "help";
       // A Persian (or other non-Latin) layout types another character on the same key.
       if (key.length === 1 && key > "\u007f") key = /^(Key|Digit)/.test(event.code) ? event.code.replace(/^(Key|Digit)/, "") : key;
       if (key.length === 1) key = key.toLowerCase();
@@ -1267,6 +1398,12 @@
       stage.style.zoom = scale;
     }
 
+    function showKeys() {
+      $("keys").showModal();
+      // Focusing Close scrolls a short screen past the top of the list.
+      $("keys").scrollTop = 0;
+    }
+
     function openStations() {
       if ($("stations").hidden) togglePanel("stations");
     }
@@ -1285,6 +1422,7 @@
       else if (action === "mute") $("mute").click();
       else if (action === "fav") { if (!$("fav").disabled) toggleFavorite(state.current); }
       else if (action === "full") toggleFullscreen();
+      else if (action === "help") showKeys();
       else if (action === "add") { openStations(); showForm(true); }
       else if (action === "search") { openStations(); if (!$("add-form").hidden) showForm(false); $("search").focus(); }
       else if (action.startsWith("favorite")) {
@@ -1320,7 +1458,18 @@
     // The wheel does what is under the pointer; the station list keeps scrolling.
     onWheel(document.querySelector(".window"), (step) => { moveTo(Number($("dial").value) + step); commitSoon(); });
     for (const id of ["mute", "volume"]) onWheel($(id), (step) => setVolume(state.volume + step * 0.05));
-    $("quality").onchange = (e) => { state.quality = e.target.value; savePrefs(); if (!audio.paused) startStream(); };
+    $("quality").onchange = (e) => {
+      // In a stall or an outage the station was heard, only at the other quality, so keep
+      // trying. While it plays well, a quality that fails is one the station lacks.
+      const interrupted = isLive() && (reconnect.active || !navigator.onLine || $("radio").classList.contains("buffering"));
+      state.quality = e.target.value;
+      savePrefs();
+      if (!isOn()) return;
+      if (interrupted) heard = sourceOf(state.current);
+      if (reconnect.active) return reconnect.online();
+      reconnect.stop();
+      startStream();
+    };
     $("search").oninput = (e) => { state.query = e.target.value.trim().toLowerCase(); renderList(); };
     $("genre-select").onchange = (e) => { state.genre = e.target.value; renderList(); };
     $("tab-all").onclick = () => setViewMode("all");
@@ -1340,9 +1489,10 @@
       if (act === "fav") toggleFavorite(id);
       else if (act === "up") moveFavorite(id, -1);
       else if (act === "down") moveFavorite(id, 1);
-      else if (act === "remove") removeStation(id);
+      else if (act === "remove") removeStations([id]);
+      else if (act === "remove-shown") removeStations(visibleChannels().filter((c) => c.own).map((c) => c.id));
       else if (act === "shuffle") toggleShuffle();
-      else if (id === state.current && !audio.paused) audio.pause();
+      else if (id === state.current && isOn()) stopPlaying();
       else tune(id);
     };
     // Station art that fails to load falls back to the app icon.
@@ -1356,7 +1506,12 @@
       applyTheme(button.dataset.themeChoice);
     };
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(stored(STORAGE_THEME_KEY) || "auto"));
+    $("keys-btn").onclick = showKeys;
+    // A click on the dimmed page around the list closes it.
+    $("keys").onclick = (e) => { if (e.target === $("keys")) $("keys").close(); };
     document.addEventListener("keydown", (e) => {
+      // The open list takes the keyboard; the browser closes it on Escape.
+      if ($("keys").open) return;
       if (e.code === "Space" && !e.target.closest("button, input, select, a, [role=slider]")) { e.preventDefault(); togglePlay(); }
       if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
       else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
@@ -1365,21 +1520,34 @@
       if (action) { e.preventDefault(); runShortcut(action, e.repeat); }
     });
 
-    audio.addEventListener("playing", () => { setBuffering(false); state.failed = 0; if (!turning) stopStatic(); renderPlayer(); });
-    audio.addEventListener("ended", () => { if (state.current === FILES_ID) playTrack(1); });
-    audio.addEventListener("pause", () => { setBuffering(false); renderPlayer(); });
-    audio.addEventListener("waiting", () => setBuffering(true));
+    audio.addEventListener("playing", () => { reconnect.stop(); wanted = true; heard = state.current === FILES_ID ? null : sourceOf(state.current); setBuffering(false); state.failed = 0; if (!turning) stopStatic(); renderPlayer(); });
+    // A live stream has no end, so "ended" means the server closed the connection.
+    audio.addEventListener("ended", () => { if (state.current === FILES_ID) playTrack(1); else streamDropped(); });
+    audio.addEventListener("pause", () => {
+      // A pause from outside (a call, unplugged headphones) must not be undone by a retry. A new
+      // source also raises this event, but by then play() has been called again.
+      if (audio.paused && !audio.ended && !audio.error) { wanted = false; reconnect.stop(); }
+      setBuffering(false);
+      renderPlayer();
+    });
+    audio.addEventListener("waiting", () => { setBuffering(true); if (isLive()) reconnect.stalled(); });
+    addEventListener("online", () => reconnect.online());
     audio.addEventListener("error", () => {
+      if (streamDropped()) return;
+      // Already stopped: whoever stopped it has said why.
+      const tell = wanted || state.current === FILES_ID;
+      // Nothing is playing, so the button must offer Play, not Pause.
+      if (state.current !== FILES_ID) audio.pause();
       setBuffering(false);
       renderPlayer();
       // One bad file must not stop the rest; give up once every file has failed.
-      if (state.current === FILES_ID && ++state.failed < state.files.length) { toast("Skipped a file that cannot be played"); return playTrack(1); }
-      toast(state.current === FILES_ID || channelById(state.current)?.own ? failureMessage() : "The stream stopped. Press play to reconnect.");
+      if (wanted && state.current === FILES_ID && ++state.failed < state.files.length) { toast("Skipped a file that cannot be played"); return playTrack(1); }
+      if (tell) toast(failureMessage());
     });
 
     if ("mediaSession" in navigator) {
-      navigator.mediaSession.setActionHandler("play", togglePlay);
-      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("play", () => { if (!isOn()) togglePlay(); });
+      navigator.mediaSession.setActionHandler("pause", stopPlaying);
       navigator.mediaSession.setActionHandler("previoustrack", () => skip(-1));
       navigator.mediaSession.setActionHandler("nexttrack", () => skip(1));
     }
