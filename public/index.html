@@ -179,6 +179,8 @@
     .mini { width: 32px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-2); flex: none; }
     .mini svg.i { width: 17px; height: 17px; }
     .mini.on { color: var(--ink); }
+    .bulk { text-align: center; padding: 4px 0 8px; }
+    .bulk button { font-size: 12px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
     .empty { color: var(--ink-2); text-align: center; padding: 32px 16px; }
     .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
     .foot a { color: inherit; text-underline-offset: 3px; }
@@ -635,14 +637,20 @@
       $("list").scrollTop = 0;
     }
 
-    function removeStation(id) {
-      const station = state.custom.find((s) => s.id === id);
-      if (!station || !confirm(`Remove ${station.title}?`)) return;
-      state.custom = state.custom.filter((s) => s.id !== id);
-      state.favorites = state.favorites.filter((f) => f !== id);
+    // Only own stations can be deleted, whatever else the ids name.
+    function withoutStations(custom, favorites, ids) {
+      const gone = new Set(custom.map((s) => s.id).filter((id) => ids.includes(id)));
+      return { custom: custom.filter((s) => !gone.has(s.id)), favorites: favorites.filter((f) => !gone.has(f)), removed: gone.size };
+    }
+
+    function removeStations(ids) {
+      const named = state.custom.filter((s) => ids.includes(s.id));
+      const what = named.length === 1 ? named[0].title : `${named.length} stations`;
+      if (!named.length || !confirm(named.length === 1 ? `Remove ${what}?` : `Remove these ${what}? Export first to keep a copy.`)) return;
+      ({ custom: state.custom, favorites: state.favorites } = withoutStations(state.custom, state.favorites, ids));
       saveStations();
       saveFavorites();
-      if (state.current === id) {
+      if (ids.includes(state.current)) {
         state.current = null;
         reconnect.stop();
         heard = null;
@@ -657,7 +665,7 @@
       renderList();
       renderPlayer();
       $("add-btn").focus({ preventScroll: true });
-      toast(`Removed ${station.title}`);
+      toast(`Removed ${what}`);
     }
 
     function showForm(open) {
@@ -1010,6 +1018,11 @@
       const button = (act, id, icon, label, extra = "") =>
         `<button class="mini ${extra}" ${act === "shuffle" ? `aria-pressed="${state.shuffle}"` : ""} data-act="${act}" data-id="${id}" aria-label="${label}" title="${label}"><svg class="i ${extra === "on" && icon === "star" ? "solid" : ""}"><use href="#i-${icon}"/></svg></button>`;
 
+      // After the last own station, so it sits with what it deletes. The search and
+      // category filters decide which those are. Favorites is for unstarring, not deleting.
+      const own = favView ? [] : list.filter((c) => c.own);
+      const lastOwn = own.length > 1 ? own.at(-1).id : null;
+
       $("list").innerHTML = list.map((c, i) => {
         const id = escapeHtml(c.id);
         const title = escapeHtml(c.title);
@@ -1025,11 +1038,11 @@
           ${c.id === FILES_ID
             ? button("shuffle", id, "shuffle", "Shuffle", state.shuffle ? "on" : "")
             : button("fav", id, "star", isFav ? `Remove ${title} from favorites` : `Add ${title} to favorites`, isFav ? "on" : "")}
-        </li>`;
+        </li>${c.id === lastOwn ? `<li class="bulk"><button data-act="remove-shown">Delete these ${own.length} stations of yours</button></li>` : ""}`;
       }).join("") || `<li class="empty">${favView && !state.favorites.length ? "No favorites yet. Star a station to keep it here." : "No station matches. Clear the search or pick another genre."}</li>`;
 
       if (focused) {
-        const again = $("list").querySelector(`[data-act="${focused[0]}"][data-id="${focused[1]}"]`);
+        const again = $("list").querySelector(`[data-act="${focused[0]}"]${focused[1] ? `[data-id="${focused[1]}"]` : ""}`);
         if (again) again.focus({ preventScroll: true });
       }
     }
@@ -1411,7 +1424,8 @@
       if (act === "fav") toggleFavorite(id);
       else if (act === "up") moveFavorite(id, -1);
       else if (act === "down") moveFavorite(id, 1);
-      else if (act === "remove") removeStation(id);
+      else if (act === "remove") removeStations([id]);
+      else if (act === "remove-shown") removeStations(visibleChannels().filter((c) => c.own).map((c) => c.id));
       else if (act === "shuffle") toggleShuffle();
       else if (id === state.current && isOn()) stopPlaying();
       else tune(id);
