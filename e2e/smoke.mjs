@@ -43,12 +43,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || 
 // world: what SomaFM answers; a test changes it as it goes.
 async function open({ storage = {}, channels = CHANNELS, api = 'ok', apiDelay = 0, stream = 'ok', contextOptions = {} } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...contextOptions });
-  const world = { channels, api, apiDelay, stream, streams: [] };
+  const world = { channels, api, apiDelay, stream, streams: [], songs: [], songsDown: false, songFetches: 0 };
   await context.route(/somafm\.com/, async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname.startsWith('ice')) {
       world.streams.push(url.pathname.slice(1));
       if (world.stream === 'hang') return;
+      if (world.stream === '404') return route.fulfill({ status: 404 });
       return route.fulfill({ body: audioBody, contentType: 'audio/wav' });
     }
     if (url.pathname === '/channels.json') {
@@ -56,7 +57,11 @@ async function open({ storage = {}, channels = CHANNELS, api = 'ok', apiDelay = 
       if (world.api === 'down') return route.abort();
       return route.fulfill({ json: { channels: world.channels }, headers: { 'access-control-allow-origin': '*' } });
     }
-    if (url.pathname.startsWith('/songs/')) return route.fulfill({ json: { songs: [] }, headers: { 'access-control-allow-origin': '*' } });
+    if (url.pathname.startsWith('/songs/')) {
+      world.songFetches++;
+      if (world.songsDown) return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } });
+      return route.fulfill({ json: { songs: world.songs }, headers: { 'access-control-allow-origin': '*' } });
+    }
     return route.fulfill({ status: 404 });
   });
   await context.addInitScript((saved) => {
@@ -280,6 +285,120 @@ const tests = {
       return (light('--ink-2') + 0.05) / (light('--case') + 0.05);
     });
     assert.ok(ratio >= 4.5, String(ratio));
+    await context.close();
+  },
+  async 'a saved list without the last station does not switch it'() {
+    const list = JSON.stringify(CHANNELS.slice(1));
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa', somafm_list_v1: list }, apiDelay: 1500, channels: CHANNELS });
+    await page.click('#play');
+    await playing(page);
+    assert.deepEqual(world.streams, ['aaa-128-mp3']);
+    assert.equal(await saved(page, LAST), 'aaa');
+    await context.close();
+  },
+  async 'a swipe that scrolls the page from the dial keeps the station'() {
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa' }, contextOptions: { hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } } });
+    await listed(page);
+    await page.click('#list-btn');
+    await page.evaluate(() => scrollTo(0, 0));
+    const box = await page.locator('#dial').boundingBox();
+    const touch = await context.newCDPSession(page);
+    const x = box.x + box.width - 5;
+    const y = box.y + box.height / 2;
+    const send = (type, to) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: to === undefined ? [] : [{ x, y: to }] });
+    await send('touchStart', y);
+    for (let i = 1; i <= 10; i++) await send('touchMove', Math.max(1, y - i * 15));
+    await send('touchEnd');
+    await sleep(600);
+    assert.ok(await page.evaluate(() => scrollY) > 0, 'the page scrolled');
+    assert.equal(await text(page, 'station'), 'Alpha');
+    assert.deepEqual(world.streams, []);
+    await context.close();
+  },
+  async 'the song line does not freeze when paused or when the song list fails'() {
+    for (const how of ['paused', 'failed']) {
+      const { context, page, world } = await open({ storage: { [LAST]: 'aaa' } });
+      await listed(page);
+      world.songs = [{ title: 'Old', artist: 'A' }];
+      await page.click('#play');
+      await page.waitForFunction(() => document.getElementById('track').textContent === 'A - Old');
+      world.channels = [{ ...CHANNELS[0], lastPlaying: 'Newer' }, ...CHANNELS.slice(1)];
+      if (how === 'paused') await page.click('#play');
+      else world.songsDown = true;
+      await page.evaluate(async () => { await fetchChannels(); await followSong(); });
+      assert.equal(await text(page, 'track'), 'Newer', how);
+      await context.close();
+    }
+  },
+  async 'a station changed while the list is loading is kept'() {
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa' } });
+    await listed(page);
+    world.apiDelay = 800;
+    world.channels = [CHANNELS[0], ...CHANNELS.slice(2)];
+    const fetched = page.evaluate(() => fetchChannels());
+    await sleep(100);
+    await page.click('#next');
+    await fetched;
+    assert.equal(await text(page, 'station'), 'Bravo');
+    assert.equal(await page.evaluate(() => state.soma.filter((c) => c.id === 'aaa').length), 1);
+    await context.close();
+  },
+  async 'a station that never played is not retried after being offline'() {
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa' }, stream: '404' });
+    await listed(page);
+    await context.setOffline(true);
+    await page.click('#play');
+    await context.setOffline(false);
+    await sleep(3000);
+    assert.equal(await label(page), 'Play');
+    assert.equal(world.streams.length, 1);
+    await context.close();
+  },
+  async 'losing the network while connecting is not blamed on the station'() {
+    const { context, page } = await open({ storage: { [LAST]: 'aaa' }, stream: 'hang' });
+    await listed(page);
+    await page.clock.install();
+    await page.click('#play');
+    await context.setOffline(true);
+    await page.clock.runFor(21000);
+    assert.equal(await text(page, 'track'), 'Waiting for the network…');
+    assert.doesNotMatch(await text(page, 'toast'), /Could not/);
+    await context.close();
+  },
+  async 'the sleep timer ends when the radio stops by itself'() {
+    const { context, page } = await open({ storage: { [LAST]: 'aaa' }, stream: '404' });
+    await listed(page);
+    await page.click('#sleep');
+    await page.click('#play');
+    await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play');
+    assert.equal(await text(page, 'sleep-left'), '');
+    await context.close();
+  },
+  async 'a quality change while waiting for the list is harmless'() {
+    const { context, page, errors } = await open({ storage: { [LAST]: 'aaa' }, apiDelay: 1000 });
+    await page.click('#play');
+    await page.selectOption('#quality', '64-aac');
+    await playing(page);
+    assert.deepEqual(errors, []);
+    await context.close();
+  },
+  async 'the songs dialog stays on a click inside and tells that it copied'() {
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa' }, contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } });
+    await listed(page);
+    world.songs = [{ title: 'Old', artist: 'A' }];
+    await page.click('#history-btn');
+    await page.click('#songs-list button');
+    await page.waitForFunction(() => /Copied/.test(document.getElementById('songs-said').textContent), null, { timeout: 2000 });
+    const box = await page.locator('#songs').boundingBox();
+    await page.mouse.click(box.x + 5, box.y + 5);
+    assert.equal(await page.evaluate(() => document.getElementById('songs').open), true, 'padding');
+    await page.mouse.click(2, 2);
+    assert.equal(await page.evaluate(() => document.getElementById('songs').open), false, 'outside');
+    await context.close();
+  },
+  async 'a saved volume of null is not silence'() {
+    const { context, page } = await open({ storage: { somafm_prefs_v1: '{"volume":null}' } });
+    assert.equal(await page.inputValue('#volume'), '0.85');
     await context.close();
   },
   async 'offline shows the page as last loaded online'() {

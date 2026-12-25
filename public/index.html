@@ -217,6 +217,7 @@
     .songs li button { flex: none; height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--case-2); font-size: 12px; }
     .songs .note { color: var(--ink-2); font-size: 13px; padding: 12px 0; }
     .songs .note:empty { padding: 0; }
+    .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     /* A long list must not take the way out with it. */
     .songs form { position: sticky; bottom: -16px; background: var(--case); padding: 8px 0 16px; margin: 4px 0 -16px; }
     .history { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; color: var(--glass-ink-2); }
@@ -390,6 +391,7 @@
   <dialog class="panel keys songs" id="songs" aria-labelledby="songs-title">
     <h2 id="songs-title">Recently played</h2>
     <p class="note" id="songs-note" role="status"></p>
+    <p class="said" id="songs-said" role="status"></p>
     <ol id="songs-list"></ol>
     <form method="dialog"><button autofocus>Close</button></form>
   </dialog>
@@ -558,7 +560,7 @@
         const prefs = JSON.parse(stored(STORAGE_PREFS_KEY)) || {};
         if (prefs.quality === "128-mp3" || prefs.quality === "64-aac") state.quality = prefs.quality;
         // audio.volume throws outside 0 to 1, which stopped the whole page from loading.
-        if (prefs.volume >= 0 && prefs.volume <= 1) state.volume = Number(prefs.volume);
+        if (typeof prefs.volume === "number" && prefs.volume >= 0 && prefs.volume <= 1) state.volume = prefs.volume;
         if (typeof prefs.isMuted === "boolean") state.muted = prefs.isMuted;
       } catch (e) {}
       // The list as it was last time, until this time's arrives.
@@ -734,6 +736,8 @@
       if (ids.includes(state.current)) {
         state.current = null;
         wanted = false;
+        endSleep();
+        setBuffering(false);
         reconnect.stop();
         heard = null;
         audio.pause();
@@ -858,25 +862,33 @@
 
     // Whether the list has come from SomaFM since the page opened.
     let listLive = false;
+    // Whether SomaFM has answered, or failed to, at least once.
+    let listAnswered = false;
     async function fetchChannels() {
-      const playingNow = state.soma.find((c) => c.id === state.current);
+      // The list this one replaces; the station on may change while it is on its way.
+      let previous = state.soma;
       try {
         const response = await fetch("https://api.somafm.com/channels.json", { signal: AbortSignal.timeout(8000), cache: "no-store" });
         if (!response.ok) throw new Error("API status " + response.status);
         const channels = cleanChannels((await response.json())?.channels);
         if (!channels.length) throw new Error("Invalid API payload");
+        previous = state.soma;
         state.soma = channels.sort((a, b) => b.listeners - a.listeners);
         listLive = true;
         // Without the song names, which would be old ones by the time they are shown.
         store(STORAGE_LIST_KEY, JSON.stringify(state.soma.map(({ lastPlaying, ...c }) => c)));
         $("offline").hidden = true;
+        // With nothing playing, this list is newer than the last song seen.
+        if (!isOn()) onAir = null;
       } catch (err) {
         if (!state.soma.length) state.soma = [...FALLBACK_CHANNELS];
         if (!listLive) $("offline").hidden = false;
       }
       // The station that is on stays, listed or not: its stream address comes from its id,
       // and switching to another station unasked is worse than one extra row.
+      listAnswered = true;
       const id = state.current;
+      const playingNow = previous.find((c) => c.id === id);
       if (id && id !== FILES_ID && !id.startsWith("custom-") && !state.soma.some((c) => c.id === id)) {
         if (playingNow) state.soma.push(playingNow);
         else if (!listLive) state.soma.push({ id, title: id, description: "SomaFM" });
@@ -967,8 +979,8 @@
     // address or format (or a quality that station lacks), and retrying would not help.
     let heard = null;
     const reconnect = createReconnect(
-      () => { startStream(); reconnect.stalled(); renderPlayer(); },
-      () => { wanted = false; heard = null; audio.pause(); setBuffering(false); renderPlayer(); toast("The stream stopped. Press play to reconnect."); },
+      () => { startStream(); if (isLive()) reconnect.stalled(); renderPlayer(); },
+      () => { wanted = false; heard = null; endSleep(); audio.pause(); setBuffering(false); renderPlayer(); toast("The stream stopped. Press play to reconnect."); },
       () => navigator.onLine
     );
     // Play was pressed before there was a station list to play from.
@@ -1017,6 +1029,11 @@
       toast(next ? `The radio turns off in ${next} minutes` : "Sleep timer off");
     }
 
+    // The radio stopped by itself: a timer left running would cut off the next station.
+    function endSleep() {
+      if (sleepUntil) setSleep(0);
+    }
+
     function stopPlaying() {
       if (sleepUntil) setSleep(0);
       wanted = false;
@@ -1053,11 +1070,12 @@
       setBuffering(true);
       // Without a network there is nothing to try yet, and nothing wrong with the station.
       if (!navigator.onLine && state.current !== FILES_ID) {
-        heard = source;
         if (!audio.paused) { held = true; audio.pause(); }
         audio.removeAttribute("src");
         return reconnect.dropped();
       }
+      // A station never yet heard gets one attempt, also when the network has just returned.
+      if (heard !== source) reconnect.stop();
       if (state.current !== FILES_ID && heard !== source) setTimeout(() => giveUpOn(attempt, source), CONNECT_LIMIT);
       // A file resumes where it stopped; a live stream reconnects.
       if (state.current !== FILES_ID || audio.src !== source || audio.ended) audio.src = source;
@@ -1068,6 +1086,7 @@
         if (err.name !== "NotAllowedError" && (reconnect.active || isLive())) return;
         wanted = false;
         reconnect.stop();
+        endSleep();
         if (state.current !== FILES_ID) audio.pause();
         setBuffering(false);
         renderPlayer();
@@ -1078,7 +1097,12 @@
 
     function giveUpOn(attempt, source) {
       if (attempt !== attempts || !wanted || heard === source || reconnect.active) return;
+      if (!navigator.onLine) {
+        startStream();
+        return renderPlayer();
+      }
       wanted = false;
+      endSleep();
       audio.pause();
       audio.removeAttribute("src");
       setBuffering(false);
@@ -1108,7 +1132,9 @@
         startStream();
         return renderPlayer();
       }
-      if (!state.soma.length) {
+      // A saved list may lack the last station; only SomaFM's answer can say it is gone.
+      const unsure = !listAnswered && state.current && !state.current.startsWith("custom-") && state.current !== FILES_ID;
+      if (!state.soma.length || unsure) {
         awaiting = true;
         setBuffering(true);
         return renderPlayer();
@@ -1162,8 +1188,12 @@
     async function followSong() {
       const channel = channelById(state.current);
       if (!isOn() || !hasSongs(channel)) return;
-      // A failure leaves the line as it is; the station list still updates it.
-      try { showOnAir(channel.id, await fetchSongs(channel.id)); } catch (e) {}
+      try { showOnAir(channel.id, await fetchSongs(channel.id)); } catch (e) {
+        // An old song must not stand in front of the station list's newer one.
+        if (onAir?.id !== channel.id) return;
+        onAir = null;
+        renderPlayer();
+      }
     }
 
     let shownSongs = [], songsOf = null;
@@ -1211,7 +1241,9 @@
     function copySong(button) {
       const say = (message) => {
         button.textContent = message;
-        setTimeout(() => { button.textContent = "Copy"; }, 2000);
+        // The button's name stays "Copy …", so a screen reader is told separately.
+        $("songs-said").textContent = message;
+        setTimeout(() => { button.textContent = "Copy"; $("songs-said").textContent = ""; }, 2000);
       };
       if (!navigator.clipboard) return say("No access");
       navigator.clipboard.writeText(button.dataset.song).then(() => say("Copied"), () => say("No access"));
@@ -1690,20 +1722,39 @@
     // While the needle moves only the name changes; the stream starts on release.
     $("dial").oninput = (e) => { previewTune(e.target.value); };
     // pointerup comes before change and ends the turning, so change says it was one.
-    $("dial").onchange = () => { turning = true; commitTune(); };
+    // A swipe that scrolls the page from the dial moves the needle too; the browser then
+    // cancels the pointer, and the change that follows is not a choice.
+    let swiped = false;
+    $("dial").onchange = () => {
+      if (swiped) { swiped = false; return renderPlayer(); }
+      turning = true;
+      commitTune();
+    };
+    for (const type of ["pointerdown", "keydown"]) $("dial").addEventListener(type, () => { swiped = false; });
+    $("dial").addEventListener("pointercancel", () => { swiped = true; turning = false; stopStatic(); renderPlayer(); });
     // No change event fires when the needle is let go where it started.
     for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
     $("full-btn").onclick = toggleFullscreen;
     $("sleep").onclick = cycleSleep;
     $("history-btn").onclick = showSongs;
+    // The dialog's own padding is also "the dialog"; only the dimmed page around it closes it.
+    function outside(e) {
+      const box = e.currentTarget.getBoundingClientRect();
+      return e.target === e.currentTarget && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom);
+    }
     $("songs").onclick = (e) => {
-      if (e.target === $("songs")) return $("songs").close();
+      if (outside(e)) return $("songs").close();
       const copy = e.target.closest("[data-song]");
       if (copy) copySong(copy);
     };
     $("songs").onclose = () => { songsOf = null; };
     audio.addEventListener("playing", followSong);
-    setInterval(() => { followSong(); if ($("songs").open) loadSongs(); }, 15000);
+    setInterval(() => {
+      // One request is enough when the open list is the playing station's.
+      const watching = $("songs").open && !document.hidden;
+      if (watching) loadSongs();
+      if (!watching || songsOf !== state.current) followSong();
+    }, 15000);
     audio.addEventListener("timeupdate", checkSleep);
     $("full-btn").hidden = !document.fullscreenEnabled;
     document.addEventListener("fullscreenchange", () => { $("full-btn").setAttribute("aria-pressed", !!document.fullscreenElement); fit(); });
@@ -1723,7 +1774,7 @@
       const interrupted = isLive() && (reconnect.active || !navigator.onLine || $("radio").classList.contains("buffering"));
       state.quality = e.target.value;
       savePrefs();
-      if (!isOn()) return;
+      if (!isOn() || awaiting) return;
       if (interrupted) heard = sourceOf(state.current);
       if (reconnect.active) return reconnect.online();
       reconnect.stop();
@@ -1767,7 +1818,7 @@
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(stored(STORAGE_THEME_KEY) || "auto"));
     $("keys-btn").onclick = showKeys;
     // A click on the dimmed page around the list closes it.
-    $("keys").onclick = (e) => { if (e.target === $("keys")) $("keys").close(); };
+    $("keys").onclick = (e) => { if (outside(e)) $("keys").close(); };
     document.addEventListener("keydown", (e) => {
       // An open dialog takes the keyboard; the browser closes it on Escape.
       if ($("keys").open || $("songs").open) return;
@@ -1800,6 +1851,11 @@
     addEventListener("online", () => reconnect.online());
     audio.addEventListener("error", () => {
       if (streamDropped()) return;
+      // Lost while first connecting: the station is not at fault.
+      if (wanted && !navigator.onLine && state.current !== FILES_ID) {
+        startStream();
+        return renderPlayer();
+      }
       // Already stopped: whoever stopped it has said why.
       const tell = wanted || state.current === FILES_ID;
       // Nothing is playing, so the button must offer Play, not Pause.
