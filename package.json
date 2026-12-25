@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --ip 127.0.0.1",
-    "test": "node --test"
+    "test": "node --test",
+    "smoke": "node e2e/smoke.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "wrangler": "^4.169.1"
   }
 }
