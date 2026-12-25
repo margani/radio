@@ -68,6 +68,7 @@ build step.
 ```sh
 npm install
 npm test
+npm run smoke   # the page in a real Chromium, with SomaFM answered locally
 npm run dev
 ```
 

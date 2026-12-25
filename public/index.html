@@ -43,7 +43,7 @@
     }
     [data-theme="teal"] {
       color-scheme: light;
-      --room: #b9d3cd; --case: #1f6f6b; --case-2: #185955; --ink: #f4fbf8; --ink-2: #c4e2db; --line: #4a928c;
+      --room: #b9d3cd; --case: #1f6f6b; --case-2: #185955; --ink: #f4fbf8; --ink-2: #cfeae3; --line: #4a928c;
       --glass: #f2f0e2; --glass-ink: #12312f; --glass-ink-2: #46625e; --needle: #d2461f; --key: #f2f0e2; --key-ink: #144643;
     }
 
@@ -406,8 +406,7 @@
         genre: "ambient|electronica",
         image: "https://api.somafm.com/img/groovesalad120.png",
         largeimage: "https://api.somafm.com/logos/256/groovesalad256.png",
-        listeners: "2410",
-        lastPlaying: "Boards of Canada - Roygbiv"
+        listeners: "2410"
       },
       {
         id: "dronezone",
@@ -416,8 +415,7 @@
         genre: "ambient",
         image: "https://api.somafm.com/img/dronezone120.png",
         largeimage: "https://api.somafm.com/logos/256/dronezone256.png",
-        listeners: "1520",
-        lastPlaying: "Stars of the Lid - Requiem for Dying Mothers, Part 2"
+        listeners: "1520"
       },
       {
         id: "spacestation",
@@ -426,8 +424,7 @@
         genre: "ambient|electronica",
         image: "https://api.somafm.com/img/spacestation120.png",
         largeimage: "https://api.somafm.com/logos/256/spacestation256.png",
-        listeners: "890",
-        lastPlaying: "Carbon Based Lifeforms - MOS 6581"
+        listeners: "890"
       },
       {
         id: "defcon",
@@ -436,8 +433,7 @@
         genre: "electronica|specials",
         image: "https://api.somafm.com/img/defcon120.png",
         largeimage: "https://api.somafm.com/logos/256/defcon256.png",
-        listeners: "760",
-        lastPlaying: "Perturbator - Future Club"
+        listeners: "760"
       },
       {
         id: "lush",
@@ -446,8 +442,7 @@
         genre: "electronica|vocal",
         image: "https://api.somafm.com/img/lush120.png",
         largeimage: "https://api.somafm.com/logos/256/lush256.png",
-        listeners: "640",
-        lastPlaying: "Zero 7 - Destiny"
+        listeners: "640"
       },
       {
         id: "deepspaceone",
@@ -456,8 +451,7 @@
         genre: "ambient",
         image: "https://api.somafm.com/img/deepspaceone120.png",
         largeimage: "https://api.somafm.com/logos/256/deepspaceone256.png",
-        listeners: "615",
-        lastPlaying: "Steve Roach - Structures from Silence"
+        listeners: "615"
       },
       {
         id: "secretagent",
@@ -466,8 +460,7 @@
         genre: "lounge|eclectic",
         image: "https://api.somafm.com/img/secretagent120.png",
         largeimage: "https://api.somafm.com/logos/256/secretagent256.png",
-        listeners: "530",
-        lastPlaying: "Combustible Edison - Spy vs. Spy"
+        listeners: "530"
       },
       {
         id: "gsclassic",
@@ -476,8 +469,7 @@
         genre: "ambient|electronica",
         image: "https://api.somafm.com/img/gsclassic120.png",
         largeimage: "https://api.somafm.com/logos/256/gsclassic256.png",
-        listeners: "480",
-        lastPlaying: "Air - La Femme d'Argent"
+        listeners: "480"
       },
       {
         id: "suburbsofgoa",
@@ -486,8 +478,7 @@
         genre: "world|electronica",
         image: "https://api.somafm.com/img/suburbsofgoa120.png",
         largeimage: "https://api.somafm.com/logos/256/suburbsofgoa256.png",
-        listeners: "390",
-        lastPlaying: "Thievery Corporation - Lebanese Blonde"
+        listeners: "390"
       },
       {
         id: "beatblender",
@@ -496,8 +487,7 @@
         genre: "electronica",
         image: "https://api.somafm.com/img/beatblender120.png",
         largeimage: "https://api.somafm.com/logos/256/beatblender256.png",
-        listeners: "345",
-        lastPlaying: "St Germain - Rose Rouge"
+        listeners: "345"
       },
       {
         id: "vaporwaves",
@@ -506,8 +496,7 @@
         genre: "electronica",
         image: "https://api.somafm.com/img/vaporwaves120.png",
         largeimage: "https://api.somafm.com/logos/256/vaporwaves256.png",
-        listeners: "310",
-        lastPlaying: "Macintosh Plus - Lisa Frank 420"
+        listeners: "310"
       },
       {
         id: "cliqhop",
@@ -516,8 +505,7 @@
         genre: "electronica",
         image: "https://api.somafm.com/img/cliqhop120.png",
         largeimage: "https://api.somafm.com/logos/256/cliqhop256.png",
-        listeners: "275",
-        lastPlaying: "Autechre - Bike"
+        listeners: "275"
       }
     ];
 
@@ -527,6 +515,7 @@
     const STORAGE_LAST_KEY = "somafm_last_v1";
     const STORAGE_CUSTOM_KEY = "somafm_custom_v1";
     const STORAGE_SHUFFLE_KEY = "somafm_shuffle_v1";
+    const STORAGE_LIST_KEY = "somafm_list_v1";
     const NO_ART = "/icons/icon.svg";
     const FILES_ID = "files";
 
@@ -547,15 +536,33 @@
       try { return localStorage.getItem(key); } catch (e) { return null; }
     }
 
+    // The station list is another site's data, and it is also read back from storage.
+    function cleanChannels(list) {
+      const text = (value) => typeof value === "string" ? value : "";
+      const picture = (value) => { try { return new URL(value).protocol === "https:" ? value : ""; } catch (e) { return ""; } };
+      return (Array.isArray(list) ? list : [])
+        .filter((c) => typeof c?.id === "string" && /^(?!files$|custom-)[\w-]{1,40}$/.test(c.id) && text(c.title).trim())
+        .map((c) => ({
+          id: c.id, title: c.title, description: text(c.description), genre: text(c.genre), lastPlaying: text(c.lastPlaying),
+          image: picture(c.image), largeimage: picture(c.largeimage), listeners: Number(c.listeners) || 0
+        }));
+    }
+
     function loadSavedState() {
+      // Each on its own: one damaged entry must not lose the others.
       try {
         const favs = JSON.parse(stored(STORAGE_FAVS_KEY));
-        if (Array.isArray(favs)) state.favorites = favs;
+        if (Array.isArray(favs)) state.favorites = favs.filter((id) => typeof id === "string");
+      } catch (e) {}
+      try {
         const prefs = JSON.parse(stored(STORAGE_PREFS_KEY)) || {};
-        if (prefs.quality) state.quality = prefs.quality;
-        if (typeof prefs.volume === "number") state.volume = prefs.volume;
+        if (prefs.quality === "128-mp3" || prefs.quality === "64-aac") state.quality = prefs.quality;
+        // audio.volume throws outside 0 to 1, which stopped the whole page from loading.
+        if (prefs.volume >= 0 && prefs.volume <= 1) state.volume = Number(prefs.volume);
         if (typeof prefs.isMuted === "boolean") state.muted = prefs.isMuted;
       } catch (e) {}
+      // The list as it was last time, until this time's arrives.
+      try { state.soma = cleanChannels(JSON.parse(stored(STORAGE_LIST_KEY))); } catch (e) {}
       try { state.custom = mergeStations([], JSON.parse(stored(STORAGE_CUSTOM_KEY))).stations; } catch (e) {}
       state.shuffle = stored(STORAGE_SHUFFLE_KEY) === "1";
       state.current = stored(STORAGE_LAST_KEY);
@@ -565,7 +572,14 @@
       applyVolume();
     }
 
-    const saveFavorites = () => store(STORAGE_FAVS_KEY, JSON.stringify(state.favorites));
+    // For what the listener typed or picked: losing it must not go unsaid.
+    function keep(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) {
+        // After whatever the caller is about to announce.
+        setTimeout(() => toast("This could not be saved in this browser"));
+      }
+    }
+    const saveFavorites = () => keep(STORAGE_FAVS_KEY, JSON.stringify(state.favorites));
     const savePrefs = () => store(STORAGE_PREFS_KEY, JSON.stringify({ quality: state.quality, volume: state.volume, isMuted: state.muted }));
     const channelById = (id) => state.channels.find((c) => c.id === id);
     // Alphabetical, so a station keeps its place on the dial while listener counts change.
@@ -630,7 +644,12 @@
         const info = /^#EXTINF:((?:"[^"]*"|[^,"])*),(.*)$/i.exec(line);
         if (info) {
           const attrs = {};
-          for (const [, key, quoted, bare] of info[1].matchAll(/([\w-]+)=(?:"([^"]*)"|(\S+))/g)) attrs[key.toLowerCase()] = quoted ?? bare;
+          // The value is optional in the pattern so that each word is read once: requiring it made
+          // a long line without "=" take seconds, then minutes.
+          for (const [, key, quoted, bare] of info[1].matchAll(/([\w-]+)(?:=(?:"([^"]*)"|(\S+)))?/g)) {
+            const value = quoted ?? bare;
+            if (value !== undefined) attrs[key.toLowerCase()] = value;
+          }
           // radio=false marks a TV channel.
           entry = attrs.radio?.toLowerCase() === "false" ? null
             : { id: attrs["tvg-id"], title: info[2], logo: attrs["tvg-logo"], group: attrs["group-title"] };
@@ -671,7 +690,7 @@
       renderGenres();
     }
 
-    const saveStations = () => store(STORAGE_CUSTOM_KEY, JSON.stringify(state.custom));
+    const saveStations = () => keep(STORAGE_CUSTOM_KEY, JSON.stringify(state.custom));
 
     function addStation(event) {
       event.preventDefault();
@@ -837,23 +856,39 @@
       restTimer = setTimeout(() => noise.context.suspend(), 500);
     }
 
+    // Whether the list has come from SomaFM since the page opened.
+    let listLive = false;
     async function fetchChannels() {
+      const playingNow = state.soma.find((c) => c.id === state.current);
       try {
         const response = await fetch("https://api.somafm.com/channels.json", { signal: AbortSignal.timeout(8000), cache: "no-store" });
         if (!response.ok) throw new Error("API status " + response.status);
-        const data = await response.json();
-        if (!data || !Array.isArray(data.channels) || !data.channels.length) throw new Error("Invalid API payload");
-        state.soma = data.channels.sort((a, b) => Number(b.listeners || 0) - Number(a.listeners || 0));
+        const channels = cleanChannels((await response.json())?.channels);
+        if (!channels.length) throw new Error("Invalid API payload");
+        state.soma = channels.sort((a, b) => b.listeners - a.listeners);
+        listLive = true;
+        // Without the song names, which would be old ones by the time they are shown.
+        store(STORAGE_LIST_KEY, JSON.stringify(state.soma.map(({ lastPlaying, ...c }) => c)));
         $("offline").hidden = true;
       } catch (err) {
-        if (!state.soma.length) {
-          state.soma = [...FALLBACK_CHANNELS];
-          $("offline").hidden = false;
-        }
+        if (!state.soma.length) state.soma = [...FALLBACK_CHANNELS];
+        if (!listLive) $("offline").hidden = false;
+      }
+      // The station that is on stays, listed or not: its stream address comes from its id,
+      // and switching to another station unasked is worse than one extra row.
+      const id = state.current;
+      if (id && id !== FILES_ID && !id.startsWith("custom-") && !state.soma.some((c) => c.id === id)) {
+        if (playingNow) state.soma.push(playingNow);
+        else if (!listLive) state.soma.push({ id, title: id, description: "SomaFM" });
       }
       rebuildChannels();
       renderList();
       renderPlayer();
+      if (awaiting) {
+        awaiting = false;
+        setBuffering(false);
+        togglePlay();
+      }
     }
 
     // Stations without a 64k AAC stream (the server answers 404, so they never started).
@@ -915,7 +950,9 @@
           if (timer === null && stall === null) stall = timers.setTimeout(() => { stall = null; dropped(); }, STALL);
         },
         online() {
-          if (!active) return;
+          // A stall need not wait out its time once the network says it is back.
+          if (!active && stall === null) return;
+          active = true;
           clear();
           tries = 0;
           restart();
@@ -934,7 +971,9 @@
       () => { wanted = false; heard = null; audio.pause(); setBuffering(false); renderPlayer(); toast("The stream stopped. Press play to reconnect."); },
       () => navigator.onLine
     );
-    const isOn = () => reconnect.active || !audio.paused;
+    // Play was pressed before there was a station list to play from.
+    let awaiting = false;
+    const isOn = () => awaiting || reconnect.active || !audio.paused;
 
     const SLEEP_CHOICES = [0, 15, 30, 60, 90];
     const SLEEP_FADE = 20000;
@@ -981,6 +1020,7 @@
     function stopPlaying() {
       if (sleepUntil) setSleep(0);
       wanted = false;
+      awaiting = false;
       // A station the needle has only just reached must not start after this.
       clearTimeout(commitTimer);
       if (turning) { turning = false; stopStatic(); }
@@ -1000,12 +1040,25 @@
       return true;
     }
 
+    // How long a station never yet heard may stay silent. A server that accepts the
+    // connection and then says nothing raises no event at all.
+    const CONNECT_LIMIT = 20000;
     let attempts = 0;
+    // Our own pause while waiting for the network is not one that stops the radio.
+    let held = false;
     function startStream() {
       const attempt = ++attempts;
       const source = sourceOf(state.current);
       wanted = true;
       setBuffering(true);
+      // Without a network there is nothing to try yet, and nothing wrong with the station.
+      if (!navigator.onLine && state.current !== FILES_ID) {
+        heard = source;
+        if (!audio.paused) { held = true; audio.pause(); }
+        audio.removeAttribute("src");
+        return reconnect.dropped();
+      }
+      if (state.current !== FILES_ID && heard !== source) setTimeout(() => giveUpOn(attempt, source), CONNECT_LIMIT);
       // A file resumes where it stopped; a live stream reconnects.
       if (state.current !== FILES_ID || audio.src !== source || audio.ended) audio.src = source;
       audio.play().catch((err) => {
@@ -1023,8 +1076,22 @@
       });
     }
 
+    function giveUpOn(attempt, source) {
+      if (attempt !== attempts || !wanted || heard === source || reconnect.active) return;
+      wanted = false;
+      audio.pause();
+      audio.removeAttribute("src");
+      setBuffering(false);
+      renderPlayer();
+      toast(failureMessage());
+    }
+
     function tune(id) {
       if (!channelById(id)) return;
+      // A step of the wheel or a knob that is still waiting must not undo this choice.
+      clearTimeout(commitTimer);
+      turning = false;
+      awaiting = false;
       reconnect.stop();
       if (id !== state.current) heard = null;
       state.current = id;
@@ -1037,7 +1104,15 @@
 
     function togglePlay() {
       if (isOn()) return stopPlaying();
-      if (channelById(state.current)) return startStream();
+      if (channelById(state.current)) {
+        startStream();
+        return renderPlayer();
+      }
+      if (!state.soma.length) {
+        awaiting = true;
+        setBuffering(true);
+        return renderPlayer();
+      }
       const first = state.favorites.find(channelById) || (state.soma[0] || state.channels[0])?.id;
       if (first) tune(first);
     }
@@ -1168,7 +1243,7 @@
         if (turning) return;
         $("dial").value = 0;
         syncKnobs();
-        $("track").textContent = "Press play, or turn the dial";
+        $("track").textContent = awaiting ? "Tuning in the station list…" : "Press play, or turn the dial";
         return;
       }
       // The 30 s refresh must not pull the needle out of a hand that is turning it.
@@ -1222,6 +1297,7 @@
       const reorder = favView && state.genre === "all" && !state.query;
       const focused = document.activeElement && $("list").contains(document.activeElement)
         ? [document.activeElement.dataset.act, document.activeElement.dataset.id] : null;
+      const focusedRow = focused ? [...$("list").children].indexOf(document.activeElement.closest("li")) : -1;
 
       const button = (act, id, icon, label, extra = "") =>
         `<button class="mini ${extra}" ${act === "shuffle" ? `aria-pressed="${state.shuffle}"` : ""} data-act="${act}" data-id="${id}" aria-label="${label}" title="${label}"><svg class="i ${extra === "on" && icon === "star" ? "solid" : ""}"><use href="#i-${icon}"/></svg></button>`;
@@ -1251,7 +1327,12 @@
 
       if (focused) {
         const again = $("list").querySelector(`[data-act="${focused[0]}"]${focused[1] ? `[data-id="${focused[1]}"]` : ""}`);
-        if (again) again.focus({ preventScroll: true });
+        const row = [...$("list").querySelectorAll('[data-act="play"]')];
+        const next = again
+          // A station moved to an end loses one arrow; a removed one, its whole row.
+          || (/^(up|down)$/.test(focused[0]) && $("list").querySelector(`[data-act="${focused[0] === "up" ? "down" : "up"}"][data-id="${focused[1]}"]`))
+          || row[Math.min(focusedRow, row.length - 1)] || $(favView ? "tab-fav" : "tab-all");
+        next.focus({ preventScroll: true });
       }
     }
 
@@ -1314,9 +1395,9 @@
         rebuildChannels();
         const known = new Set(state.channels.map((c) => c.id));
         const wanted = backup.favorites.filter((id) => typeof id === "string").map((id) => ids.get(id) ?? id)
-          // Before the SomaFM list has arrived there is nothing to check its ids against.
+          // Without a list fresh from SomaFM there is nothing to check its ids against.
           // An own station that was refused must not stay behind as a favorite.
-          .filter((id) => id !== FILES_ID && (known.has(id) || (!state.soma.length && !id.startsWith("custom-"))));
+          .filter((id) => id !== FILES_ID && (known.has(id) || (!listLive && !id.startsWith("custom-"))));
         state.favorites = [...new Set([...state.favorites, ...wanted])];
         saveFavorites();
         renderList();
@@ -1608,7 +1689,8 @@
     $("theme-btn").onclick = () => togglePanel("themes");
     // While the needle moves only the name changes; the stream starts on release.
     $("dial").oninput = (e) => { previewTune(e.target.value); };
-    $("dial").onchange = commitTune;
+    // pointerup comes before change and ends the turning, so change says it was one.
+    $("dial").onchange = () => { turning = true; commitTune(); };
     // No change event fires when the needle is let go where it started.
     for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
     $("full-btn").onclick = toggleFullscreen;
@@ -1689,9 +1771,15 @@
     document.addEventListener("keydown", (e) => {
       // An open dialog takes the keyboard; the browser closes it on Escape.
       if ($("keys").open || $("songs").open) return;
-      if (e.code === "Space" && !e.target.closest("button, input, select, a, [role=slider]")) { e.preventDefault(); togglePlay(); }
+      if (e.code === "Space" && !e.target.closest("button, input, select, a, [role=slider]")) { e.preventDefault(); if (!e.repeat) togglePlay(); }
       if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
-      else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
+      else if (e.key === "Escape") for (const [p, opener] of [["stations", "list-btn"], ["themes", "theme-btn"]]) {
+        if ($(p).hidden) continue;
+        const inside = $(p).contains(document.activeElement);
+        togglePanel(p);
+        // Focus would otherwise fall to the page, far from where it was.
+        if (inside) $(opener).focus();
+      }
       // The tuning and volume knobs handle their own keys first.
       const action = e.defaultPrevented ? null : shortcutFor(e, focusKind(e.target));
       if (action) { e.preventDefault(); runShortcut(action, e.repeat); }
@@ -1703,7 +1791,8 @@
     audio.addEventListener("pause", () => {
       // A pause from outside (a call, unplugged headphones) must not be undone by a retry. A new
       // source also raises this event, but by then play() has been called again.
-      if (audio.paused && !audio.ended && !audio.error) { wanted = false; reconnect.stop(); }
+      if (held) held = false;
+      else if (audio.paused && !audio.ended && !audio.error) { wanted = false; reconnect.stop(); }
       setBuffering(false);
       renderPlayer();
     });
@@ -1755,8 +1844,11 @@
 
     loadSavedState();
     applyTheme(stored(STORAGE_THEME_KEY) || "auto");
+    if (state.soma.length) renderPlayer();
     fetchChannels();
-    setInterval(fetchChannels, 30000);
+    // Not while nobody is looking and nothing plays: an installed app can sit open for days.
+    setInterval(() => { if (!document.hidden || isOn()) fetchChannels(); }, 30000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchChannels(); });
   </script>
 </body>
 </html>

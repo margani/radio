@@ -1,6 +1,6 @@
 // Keeps the player itself available offline. Streams, the station list and
 // artwork are on SomaFM's origins and are never touched.
-const CACHE = 'radio-v1';
+const CACHE = 'radio-v2';
 const SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -31,7 +31,10 @@ self.addEventListener('fetch', (event) => {
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
-          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+          // One copy of the player, whatever query it was opened with: with several, offline
+          // could show an older one.
+          const key = new URL(request.url).pathname === '/' ? '/' : request;
+          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(key, copy)));
         }
         return response;
       })
