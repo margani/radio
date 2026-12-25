@@ -206,6 +206,20 @@
       transition: opacity .2s ease-out; zoom: var(--scale, 1);
     }
     .toast:empty { opacity: 0; }
+    .songs ol { list-style: none; font-size: 13px; }
+    .songs li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .songs li:last-child { border-bottom: 0; }
+    .songs time { flex: none; min-width: 5.2em; white-space: nowrap; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .songs li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .songs b, .songs small { display: block; unicode-bidi: plaintext; text-align: left; }
+    .songs b { font-weight: 600; }
+    .songs small { font-size: 12px; color: var(--ink-2); }
+    .songs li button { flex: none; height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--case-2); font-size: 12px; }
+    .songs .note { color: var(--ink-2); font-size: 13px; padding: 12px 0; }
+    .songs .note:empty { padding: 0; }
+    /* A long list must not take the way out with it. */
+    .songs form { position: sticky; bottom: -16px; background: var(--case); padding: 8px 0 16px; margin: 4px 0 -16px; }
+    .history { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; color: var(--glass-ink-2); }
     .keys { margin: auto; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh / var(--scale, 1) - 24px); overflow-y: auto; color: var(--ink); padding: 16px; zoom: var(--scale, 1); }
     .keys::backdrop { background: rgb(0 0 0 / .5); }
     .keys h2 { font-size: 15px; margin-bottom: 10px; }
@@ -243,6 +257,7 @@
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/></symbol>
     <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8.5 8.5 0 00-6 2.5L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/></symbol>
     <symbol id="i-sleep" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"/></symbol>
     <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
@@ -263,6 +278,7 @@
             <p class="track" id="track" aria-live="polite">Tuning in the station list…</p>
           </div>
           <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <button class="history" id="history-btn" aria-label="Recently played songs" title="Recently played songs" hidden><svg class="i"><use href="#i-history"/></svg></button>
         </div>
         <input class="dial" id="dial" type="range" min="0" max="0" step="1" value="0" aria-label="Tune station">
       </div>
@@ -363,10 +379,18 @@
         <dt>Add or remove favorite</dt><dd><kbd>B</kbd></dd>
         <dt>Search stations</dt><dd><kbd>/</kbd></dd>
         <dt>Add a station</dt><dd><kbd>Ins</kbd></dd>
+        <dt>Recently played songs</dt><dd><kbd>H</kbd></dd>
         <dt>Sleep timer</dt><dd><kbd>S</kbd></dd>
         <dt>Full screen</dt><dd><kbd>F</kbd></dd>
         <dt>This list</dt><dd><kbd>?</kbd></dd>
     </dl>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+
+  <dialog class="panel keys songs" id="songs" aria-labelledby="songs-title">
+    <h2 id="songs-title">Recently played</h2>
+    <p class="note" id="songs-note" role="status"></p>
+    <ol id="songs-list"></ol>
     <form method="dialog"><button autofocus>Close</button></form>
   </dialog>
 
@@ -696,6 +720,7 @@
         audio.pause();
         audio.removeAttribute("src");
         $("station").textContent = "SomaFM";
+        $("history-btn").hidden = true;
         $("art").src = NO_ART;
         document.title = "SomaFM Radio";
         if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
@@ -1030,9 +1055,97 @@
       $("radio").classList.toggle("buffering", on);
     }
 
+    // SomaFM's song list of a station, newest first. It is another site's data.
+    function parseSongs(data) {
+      const songs = Array.isArray(data?.songs) ? data.songs : [];
+      const text = (value) => typeof value === "string" ? value.trim().slice(0, 200) : "";
+      return songs.map((s) => ({ title: text(s?.title), artist: text(s?.artist), album: text(s?.album), date: Number(s?.date) || 0 }))
+        .filter((s) => s.title).slice(0, 20);
+    }
+
+    const songLine = (song) => song.artist ? `${song.artist} - ${song.title}` : song.title;
+
+    // The station list is fetched every 30 s and lags behind; the song list of the one
+    // station playing is small and current.
+    let onAir = null;
+    const nowPlaying = (channel) => (onAir?.id === channel.id && onAir.text) || channel.lastPlaying;
+    const hasSongs = (channel) => !!channel && !channel.own && channel.id !== FILES_ID;
+
+    async function fetchSongs(id) {
+      const response = await fetch(`https://api.somafm.com/songs/${encodeURIComponent(id)}.json`, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+      if (!response.ok) throw new Error("API status " + response.status);
+      return parseSongs(await response.json());
+    }
+
+    function showOnAir(id, songs) {
+      const text = songs.length ? songLine(songs[0]) : "";
+      if (!text || (onAir?.id === id && onAir.text === text)) return;
+      onAir = { id, text };
+      if (id === state.current) renderPlayer();
+    }
+
+    async function followSong() {
+      const channel = channelById(state.current);
+      if (!isOn() || !hasSongs(channel)) return;
+      // A failure leaves the line as it is; the station list still updates it.
+      try { showOnAir(channel.id, await fetchSongs(channel.id)); } catch (e) {}
+    }
+
+    let shownSongs = [], songsOf = null;
+    async function loadSongs() {
+      const id = songsOf;
+      let songs;
+      try { songs = await fetchSongs(id); } catch (e) { songs = null; }
+      // Closed, or opened again for another station, while this one was on its way.
+      if (id !== songsOf || !$("songs").open) return;
+      if (!songs) {
+        // A list already on screen is worth more than an error over it.
+        if (!shownSongs.length) $("songs-note").textContent = "The song list could not be loaded.";
+        return;
+      }
+      showOnAir(id, songs);
+      renderSongs(songs);
+    }
+
+    function renderSongs(songs) {
+      shownSongs = songs;
+      $("songs-note").textContent = songs.length ? "" : "No songs listed for this station.";
+      const focused = $("songs-list").contains(document.activeElement) ? document.activeElement.dataset.song : null;
+      $("songs-list").innerHTML = songs.map((s) => {
+        const at = s.date ? new Date(s.date * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+        const line = escapeHtml(songLine(s));
+        return `<li><time>${at}</time><div><b>${escapeHtml(s.title)}</b><small>${escapeHtml([s.artist, s.album].filter(Boolean).join(" · "))}</small></div><button data-song="${line}" aria-label="Copy ${line}">Copy</button></li>`;
+      }).join("");
+      if (focused) [...$("songs-list").querySelectorAll("button")].find((b) => b.dataset.song === focused)?.focus({ preventScroll: true });
+    }
+
+    function showSongs() {
+      const channel = channelById(state.current);
+      if (!hasSongs(channel)) return toast("Only SomaFM stations list their songs");
+      songsOf = channel.id;
+      shownSongs = [];
+      $("songs-title").textContent = `Recently played on ${channel.title}`;
+      $("songs-note").textContent = "Loading…";
+      $("songs-list").innerHTML = "";
+      $("songs").showModal();
+      $("songs").scrollTop = 0;
+      loadSongs();
+    }
+
+    // Toasts are under a modal dialog, so the button that was pressed says it.
+    function copySong(button) {
+      const say = (message) => {
+        button.textContent = message;
+        setTimeout(() => { button.textContent = "Copy"; }, 2000);
+      };
+      if (!navigator.clipboard) return say("No access");
+      navigator.clipboard.writeText(button.dataset.song).then(() => say("Copied"), () => say("No access"));
+    }
+
     function showStation(channel) {
       $("station").textContent = channel.title;
-      $("track").textContent = channel.lastPlaying || channel.description || "Live";
+      $("track").textContent = nowPlaying(channel) || channel.description || "Live";
+      $("history-btn").hidden = !hasSongs(channel);
       const art = channel.largeimage || channel.image || NO_ART;
       if ($("art").getAttribute("src") !== art) $("art").src = art;
     }
@@ -1074,7 +1187,7 @@
     function updateMediaSession(channel) {
       if (!("mediaSession" in navigator)) return;
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: channel.lastPlaying || channel.title,
+        title: nowPlaying(channel) || channel.title,
         artist: channel.title,
         album: channel.own || channel.id === FILES_ID ? "" : "SomaFM",
         artwork: [{ src: channel.largeimage || channel.image || NO_ART }]
@@ -1415,7 +1528,7 @@
         ArrowUp: "louder", "=": "louder", "+": "louder", ArrowDown: "quieter", "-": "quieter",
         ArrowLeft: "prev", PageUp: "prev", p: "prev", ",": "prev", "<": "prev",
         ArrowRight: "next", PageDown: "next", n: "next", ".": "next", ">": "next",
-        Home: "first", End: "last", s: "sleep"
+        Home: "first", End: "last", s: "sleep", h: "songs"
       };
       return Object.hasOwn(actions, key) ? actions[key] : null;
     }
@@ -1474,6 +1587,7 @@
       else if (action === "fav") { if (!$("fav").disabled) toggleFavorite(state.current); }
       else if (action === "full") toggleFullscreen();
       else if (action === "sleep") cycleSleep();
+      else if (action === "songs") showSongs();
       else if (action === "help") showKeys();
       else if (action === "add") { openStations(); showForm(true); }
       else if (action === "search") { openStations(); if (!$("add-form").hidden) showForm(false); $("search").focus(); }
@@ -1499,6 +1613,15 @@
     for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
     $("full-btn").onclick = toggleFullscreen;
     $("sleep").onclick = cycleSleep;
+    $("history-btn").onclick = showSongs;
+    $("songs").onclick = (e) => {
+      if (e.target === $("songs")) return $("songs").close();
+      const copy = e.target.closest("[data-song]");
+      if (copy) copySong(copy);
+    };
+    $("songs").onclose = () => { songsOf = null; };
+    audio.addEventListener("playing", followSong);
+    setInterval(() => { followSong(); if ($("songs").open) loadSongs(); }, 15000);
     audio.addEventListener("timeupdate", checkSleep);
     $("full-btn").hidden = !document.fullscreenEnabled;
     document.addEventListener("fullscreenchange", () => { $("full-btn").setAttribute("aria-pressed", !!document.fullscreenElement); fit(); });
@@ -1564,8 +1687,8 @@
     // A click on the dimmed page around the list closes it.
     $("keys").onclick = (e) => { if (e.target === $("keys")) $("keys").close(); };
     document.addEventListener("keydown", (e) => {
-      // The open list takes the keyboard; the browser closes it on Escape.
-      if ($("keys").open) return;
+      // An open dialog takes the keyboard; the browser closes it on Escape.
+      if ($("keys").open || $("songs").open) return;
       if (e.code === "Space" && !e.target.closest("button, input, select, a, [role=slider]")) { e.preventDefault(); togglePlay(); }
       if (e.key === "Escape" && !$("add-form").hidden) { showForm(false); $("add-btn").focus(); }
       else if (e.key === "Escape") for (const p of ["stations", "themes"]) if (!$(p).hidden) togglePanel(p);
