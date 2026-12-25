@@ -114,7 +114,6 @@
     .knobs { display: none; align-items: center; gap: 10px; margin-top: 10px; }
     [data-theme="vintage"] .knobs { display: flex; }
     [data-theme="vintage"] .volume input { display: none; }
-    [data-theme="vintage"] .volume select { margin-left: auto; }
     .grille { flex: 1; align-self: stretch; min-width: 0; margin: 4px 0; border-radius: 10px; border: 2px solid var(--key);
       background: repeating-linear-gradient(90deg, rgb(0 0 0 / .45) 0 3px, transparent 3px 8px), repeating-linear-gradient(0deg, #b99763 0 2px, #a5824f 2px 4px); }
     .knob-wrap { display: grid; justify-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); }
@@ -198,6 +197,9 @@
     .add-form button[type="submit"] { background: var(--key); color: var(--key-ink); border-color: var(--key); }
     .form-error { font-size: 12px; color: var(--ink); }
     select:disabled { opacity: .35; cursor: default; }
+    .volume .sleep { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; flex: none; border-radius: 8px; color: var(--ink-2); font-size: 12px; }
+    .volume .sleep[aria-pressed="true"] { background: var(--key); color: var(--key-ink); padding: 0 7px; }
+    [data-theme="vintage"] .volume select { margin-left: auto; }
     .toast {
       position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100% - 24px);
       background: var(--ink); color: var(--case); padding: 8px 14px; border-radius: 10px; z-index: 5; pointer-events: none;
@@ -222,6 +224,8 @@
       .btn { width: 36px; height: 36px; }
       .btn.play { width: 44px; height: 44px; }
       .knob { width: 64px; height: 64px; }
+      .volume { gap: 4px; }
+      .volume select { padding: 0 2px; font-size: 12px; }
       .filters { flex-wrap: wrap; }
       .search { flex-basis: 100%; }
       .foot { flex-wrap: wrap; justify-content: center; }
@@ -239,6 +243,7 @@
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/></symbol>
     <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-sleep" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"/></symbol>
     <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14.5l6-6 6 6"/></symbol>
@@ -295,6 +300,7 @@
           <option value="128-mp3">128k MP3</option>
           <option value="64-aac">64k AAC</option>
         </select>
+        <button class="sleep" id="sleep" aria-label="Sleep timer: off" aria-pressed="false" title="Sleep timer"><svg class="i"><use href="#i-sleep"/></svg><span id="sleep-left"></span></button>
       </div>
       <p class="offline" id="offline" hidden>SomaFM list unreachable. Showing a saved list.</p>
     </section>
@@ -357,6 +363,7 @@
         <dt>Add or remove favorite</dt><dd><kbd>B</kbd></dd>
         <dt>Search stations</dt><dd><kbd>/</kbd></dd>
         <dt>Add a station</dt><dd><kbd>Ins</kbd></dd>
+        <dt>Sleep timer</dt><dd><kbd>S</kbd></dd>
         <dt>Full screen</dt><dd><kbd>F</kbd></dd>
         <dt>This list</dt><dd><kbd>?</kbd></dd>
     </dl>
@@ -904,7 +911,50 @@
     );
     const isOn = () => reconnect.active || !audio.paused;
 
+    const SLEEP_CHOICES = [0, 15, 30, 60, 90];
+    const SLEEP_FADE = 20000;
+    let sleepChoice = 0, sleepUntil = 0, sleepTick;
+
+    // How loud (1 is the chosen volume) and how many minutes to show, ms before the end.
+    function sleepState(ms, fade) {
+      return { minutes: Math.max(0, Math.ceil(ms / 60000)), gain: Math.min(1, Math.max(0, ms / fade)), over: ms <= 0 };
+    }
+
+    function setSleep(minutes) {
+      sleepChoice = minutes;
+      sleepUntil = minutes ? Date.now() + minutes * 60000 : 0;
+      clearInterval(sleepTick);
+      if (minutes) sleepTick = setInterval(checkSleep, 500);
+      renderSleep(minutes);
+      applyVolume();
+    }
+
+    // Also run by the stream's own time updates: a locked phone slows timers down.
+    function checkSleep() {
+      if (!sleepUntil) return;
+      const { minutes, over } = sleepState(sleepUntil - Date.now(), SLEEP_FADE);
+      if (over) {
+        stopPlaying();
+        return toast("Sleep timer: the radio is off");
+      }
+      renderSleep(minutes);
+      applyVolume();
+    }
+
+    function renderSleep(minutes) {
+      $("sleep-left").textContent = minutes ? `${minutes}m` : "";
+      $("sleep").setAttribute("aria-pressed", !!minutes);
+      $("sleep").setAttribute("aria-label", minutes ? `Sleep timer: ${minutes} minute${minutes === 1 ? "" : "s"} left` : "Sleep timer: off");
+    }
+
+    function cycleSleep() {
+      const next = SLEEP_CHOICES[(SLEEP_CHOICES.indexOf(sleepChoice) + 1) % SLEEP_CHOICES.length];
+      setSleep(next);
+      toast(next ? `The radio turns off in ${next} minutes` : "Sleep timer off");
+    }
+
     function stopPlaying() {
+      if (sleepUntil) setSleep(0);
       wanted = false;
       // A station the needle has only just reached must not start after this.
       clearTimeout(commitTimer);
@@ -1303,7 +1353,8 @@
     }
 
     function applyVolume() {
-      audio.volume = state.muted ? 0 : state.volume;
+      const gain = sleepUntil ? sleepState(sleepUntil - Date.now(), SLEEP_FADE).gain : 1;
+      audio.volume = state.muted ? 0 : state.volume * gain;
       const silent = state.muted || state.volume === 0;
       $("mute-icon").setAttribute("href", silent ? "#i-mute" : "#i-vol");
       $("mute").setAttribute("aria-pressed", state.muted);
@@ -1364,7 +1415,7 @@
         ArrowUp: "louder", "=": "louder", "+": "louder", ArrowDown: "quieter", "-": "quieter",
         ArrowLeft: "prev", PageUp: "prev", p: "prev", ",": "prev", "<": "prev",
         ArrowRight: "next", PageDown: "next", n: "next", ".": "next", ">": "next",
-        Home: "first", End: "last"
+        Home: "first", End: "last", s: "sleep"
       };
       return Object.hasOwn(actions, key) ? actions[key] : null;
     }
@@ -1422,6 +1473,7 @@
       else if (action === "mute") $("mute").click();
       else if (action === "fav") { if (!$("fav").disabled) toggleFavorite(state.current); }
       else if (action === "full") toggleFullscreen();
+      else if (action === "sleep") cycleSleep();
       else if (action === "help") showKeys();
       else if (action === "add") { openStations(); showForm(true); }
       else if (action === "search") { openStations(); if (!$("add-form").hidden) showForm(false); $("search").focus(); }
@@ -1446,6 +1498,8 @@
     // No change event fires when the needle is let go where it started.
     for (const type of ["pointerup", "pointercancel", "blur"]) $("dial").addEventListener(type, () => { turning = false; });
     $("full-btn").onclick = toggleFullscreen;
+    $("sleep").onclick = cycleSleep;
+    audio.addEventListener("timeupdate", checkSleep);
     $("full-btn").hidden = !document.fullscreenEnabled;
     document.addEventListener("fullscreenchange", () => { $("full-btn").setAttribute("aria-pressed", !!document.fullscreenElement); fit(); });
     addEventListener("resize", fit);
