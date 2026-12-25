@@ -91,3 +91,10 @@ test('a stall is retried only if it lasts', () => {
   assert.equal(run(), 1000);
   assert.equal(log.restarts, 1);
 });
+
+test('the network coming back cuts a stall short', () => {
+  const { reconnect, log } = setup();
+  reconnect.stalled();
+  reconnect.online();
+  assert.deepEqual([log.restarts, log.pending.length], [1, 0]);
+});

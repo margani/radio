@@ -11,6 +11,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 
 - A small radio in the middle of the page: tuning dial, previous/next, volume
 - In full screen, and on screens 1600 px or wider (a TV), the radio grows to fill them
+- Recently played songs of the SomaFM station that is on, each one copyable
+- Sleep timer: 15, 30, 60 or 90 minutes, fading out at the end
 - Themes: Auto, Ivory, Graphite, Walnut, Teal, and Vintage with analog tuning and volume knobs
 - Installable (PWA); media keys and lock screen controls. Streams need a connection
 - All stations from the SomaFM channel list, with search and genre filters
@@ -49,6 +51,8 @@ listener supported: if you enjoy it, [support them](https://somafm.com/support/)
 | `B` | Add or remove the station as a favorite |
 | `/` | Search the stations |
 | `Ins` | Add a station |
+| `H` | Recently played songs |
+| `S` | Sleep timer: off, 15, 30, 60, 90 minutes |
 | `F` | Full screen |
 | `?` | This list, in the app (also `Keys` under the station list) |
 
@@ -64,6 +68,7 @@ build step.
 ```sh
 npm install
 npm test
+npm run smoke   # the page in a real Chromium, with SomaFM answered locally
 npm run dev
 ```
 
