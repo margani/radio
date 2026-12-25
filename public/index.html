@@ -1785,7 +1785,7 @@
     $("quality").onchange = (e) => {
       // In a stall or an outage the station was heard, only at the other quality, so keep
       // trying. While it plays well, a quality that fails is one the station lacks.
-      const interrupted = isLive() && (reconnect.active || !navigator.onLine || $("radio").classList.contains("buffering"));
+      const interrupted = isLive() && heard === sourceOf(state.current) && (reconnect.active || !navigator.onLine || $("radio").classList.contains("buffering"));
       state.quality = e.target.value;
       savePrefs();
       if (!isOn() || awaiting) return;
