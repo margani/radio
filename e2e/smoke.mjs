@@ -454,6 +454,18 @@ const tests = {
     assert.equal(await text(page, 'track'), 'Alpha song');
     await context.close();
   },
+  async 'a quality change while offline does not make a bad station retry for long'() {
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa' } });
+    await listed(page);
+    await context.setOffline(true);
+    await page.click('#play');
+    await page.selectOption('#quality', { index: 1 });
+    world.failures = 100;
+    await context.setOffline(false);
+    await sleep(12000);
+    assert.equal(await label(page), 'Play');
+    await context.close();
+  },
   async 'offline shows the page as last loaded online'() {
     const context = await browser.newContext();
     await context.route(/somafm\.com/, (route) => route.abort());
