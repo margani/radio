@@ -16,7 +16,7 @@ test('every key in the table does its action', () => {
     fav: ['b', 'B'], add: ['Insert'], full: ['f'], mute: ['m'], search: ['/'],
     louder: ['ArrowUp', '=', '+'], quieter: ['ArrowDown', '-'],
     prev: ['ArrowLeft', 'PageUp', 'p', ',', '<'], next: ['ArrowRight', 'PageDown', 'n', '.', '>'],
-    first: ['Home'], last: ['End'],
+    first: ['Home'], last: ['End'], sleep: ['s', 'S'],
   };
   for (const [name, keys] of Object.entries(table)) {
     for (const key of keys) assert.equal(action(key), name, key);
