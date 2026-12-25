@@ -43,11 +43,12 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || 
 // world: what SomaFM answers; a test changes it as it goes.
 async function open({ storage = {}, channels = CHANNELS, api = 'ok', apiDelay = 0, stream = 'ok', contextOptions = {} } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...contextOptions });
-  const world = { channels, api, apiDelay, stream, streams: [], songs: [], songsDown: false, songFetches: 0 };
+  const world = { channels, api, apiDelay, stream, streams: [], songs: [], songsDown: false, songFetches: 0, failures: 0 };
   await context.route(/somafm\.com/, async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname.startsWith('ice')) {
       world.streams.push(url.pathname.slice(1));
+      if (world.failures > 0) { world.failures--; return route.abort(); }
       if (world.stream === 'hang') return;
       if (world.stream === '404') return route.fulfill({ status: 404 });
       return route.fulfill({ body: audioBody, contentType: 'audio/wav' });
@@ -343,15 +344,16 @@ const tests = {
     assert.equal(await page.evaluate(() => state.soma.filter((c) => c.id === 'aaa').length), 1);
     await context.close();
   },
-  async 'a station that never played is not retried after being offline'() {
+  async 'a station that never played gets only a few tries after being offline'() {
     const { context, page, world } = await open({ storage: { [LAST]: 'aaa' }, stream: '404' });
     await listed(page);
     await context.setOffline(true);
     await page.click('#play');
     await context.setOffline(false);
-    await sleep(3000);
+    await sleep(8000);
     assert.equal(await label(page), 'Play');
-    assert.equal(world.streams.length, 1);
+    assert.equal(world.streams.length, 3);
+    assert.match(await text(page, 'track'), /Alpha/);
     await context.close();
   },
   async 'losing the network while connecting is not blamed on the station'() {
@@ -399,6 +401,57 @@ const tests = {
   async 'a saved volume of null is not silence'() {
     const { context, page } = await open({ storage: { somafm_prefs_v1: '{"volume":null}' } });
     assert.equal(await page.inputValue('#volume'), '0.85');
+    await context.close();
+  },
+  async 'one failed request as the network returns does not end it'() {
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa' } });
+    await listed(page);
+    await context.setOffline(true);
+    await page.click('#play');
+    world.failures = 1;
+    await context.setOffline(false);
+    await playing(page);
+    assert.equal(world.streams.length, 2);
+    await context.close();
+  },
+  async 'a refused start keeps the sleep timer'() {
+    const { context, page } = await open({ storage: { [LAST]: 'aaa' } });
+    await listed(page);
+    await page.evaluate(() => { HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+    await page.click('#sleep');
+    await page.click('#play');
+    await sleep(300);
+    assert.equal(await text(page, 'sleep-left'), '15m');
+    await context.close();
+  },
+  async 'a swipe with no station chosen leaves no name on the display'() {
+    const { context, page } = await open({ contextOptions: { hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } } });
+    await listed(page);
+    await page.click('#list-btn');
+    await page.evaluate(() => scrollTo(0, 0));
+    const box = await page.locator('#dial').boundingBox();
+    const touch = await context.newCDPSession(page);
+    const x = box.x + box.width - 5;
+    const y = box.y + box.height / 2;
+    const send = (type, to) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: to === undefined ? [] : [{ x, y: to }] });
+    await send('touchStart', y);
+    for (let i = 1; i <= 10; i++) await send('touchMove', Math.max(1, y - i * 15));
+    await send('touchEnd');
+    await sleep(600);
+    assert.equal(await text(page, 'station'), 'SomaFM');
+    await context.close();
+  },
+  async 'the open song list failing does not freeze the song line'() {
+    const { context, page, world } = await open({ storage: { [LAST]: 'aaa' } });
+    await listed(page);
+    world.songs = [{ title: 'Old', artist: 'A' }];
+    await page.click('#play');
+    await page.waitForFunction(() => document.getElementById('track').textContent === 'A - Old');
+    await page.click('#history-btn');
+    await page.locator('#songs-list button').waitFor();
+    world.songsDown = true;
+    await page.evaluate(() => loadSongs());
+    assert.equal(await text(page, 'track'), 'Alpha song');
     await context.close();
   },
   async 'offline shows the page as last loaded online'() {
